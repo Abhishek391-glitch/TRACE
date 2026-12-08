@@ -1,0 +1,67 @@
+@import "leaflet/dist/leaflet.css";
+@import "@xyflow/react/dist/style.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #0A1019;
+    color: #F8FAFC;
+    font-family: "Inter", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+/* React Flow Obsidian Overrides */
+.react-flow__node {
+  font-family: "Inter", sans-serif;
+}
+
+.react-flow__controls {
+  background: #172331 !important;
+  border: 1px solid #263446 !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  background: #172331 !important;
+  border-bottom: 1px solid #263446 !important;
+  color: #F8FAFC !important;
+  fill: #F8FAFC !important;
+}
+
+.react-flow__controls-button:hover {
+  background: #1E2D3F !important;
+}
+
+/* Leaflet Dark Container Overrides */
+.leaflet-container {
+  background: #0A1019 !important;
+  font-family: "Inter", sans-serif !important;
+}

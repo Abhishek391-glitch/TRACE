@@ -1,0 +1,275 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advanced Investigation Workspace — TRACE</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#2DD4BF',
+        'on-primary': '#00201C',
+        'primary-container': '#003731',
+        'on-primary-container': '#B5FFF1',
+        'secondary': '#38BDF8',
+        'on-secondary': '#001E2C',
+        'secondary-container': '#00354A',
+        'on-secondary-container': '#E3F3FF',
+        'warning': '#F59E0B',
+        'on-warning': '#2A1700',
+        'warning-container': '#472A00',
+        'on-warning-container': '#FFEEDE',
+        'error': '#F87171',
+        'on-error': '#410006',
+        'error-container': '#670211',
+        'on-error-container': '#FFDAD8',
+        'surface': '#0A1019',
+        'surface-container-low': '#111C2B',
+        'surface-container': '#172331',
+        'surface-container-high': '#1E2D3F',
+        'on-surface': '#F8FAFC',
+        'on-surface-variant': '#94A3B8',
+        'outline': '#263446',
+        'outline-variant': '#1E293B',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Contextual Header -->
+  <header class="sticky top-0 z-30 bg-surface border-b border-outline">
+    <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-xl h-16 flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <a href="../standard-investigation/StandardInvestigation.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded bg-surface-container border border-outline text-on-surface hover:bg-surface-container-high font-label text-label-lg">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+          <span>Back to My Investigation</span>
+        </a>
+        <div class="hidden sm:flex flex-col">
+          <h1 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Advanced Investigation Workspace</h1>
+          <span class="font-mono text-mono-md text-on-surface-variant">Case TRC-2048 · Black Wireless Earbuds Case</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm">
+        <span class="px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md">Deduction Engine Active</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Three-Panel Desktop Layout -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-xl py-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+    <!-- Left Panel: Case File -->
+    <aside class="lg:col-span-3 bg-surface-container-low border border-outline rounded-lg p-gutter-md flex flex-col gap-gutter-md">
+      <h2 class="font-headline text-headline-sm text-on-surface">Case File</h2>
+
+      <div class="flex flex-col gap-gutter-xs pb-gutter-sm border-b border-outline-variant">
+        <span class="font-label text-label-md text-on-surface-variant">Unique Item Details (Item DNA)</span>
+        <p class="font-body text-body-sm text-on-surface">Matte black wireless earbuds case · SoundCore · Campus Cafeteria</p>
+      </div>
+
+      <div class="flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-md text-primary">Confirmed Attributes</span>
+        <ul class="flex flex-col gap-1 text-body-sm text-on-surface">
+          <li>• Matte black finish</li>
+          <li>• Compact oval-square shell</li>
+          <li>• Cafeteria zone (09:45 AM)</li>
+        </ul>
+      </div>
+
+      <div class="flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-md text-warning">Unknown Attributes</span>
+        <ul class="flex flex-col gap-1 text-body-sm text-on-surface-variant">
+          <li>• Lid scuffing or marks</li>
+          <li>• Carabiner attachment</li>
+        </ul>
+      </div>
+
+      <div class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-outline-variant">
+        <span class="font-label text-label-md text-on-surface-variant">Evidence Sources</span>
+        <span class="font-body text-body-sm text-on-surface">User report, 3 campus found photos</span>
+      </div>
+    </aside>
+
+    <!-- Centre Panel: Evidence Graph -->
+    <section class="lg:col-span-6 bg-surface-container-low border border-outline rounded-lg p-gutter-md flex flex-col gap-gutter-md">
+      <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+        <h2 class="font-headline text-headline-sm text-on-surface">Evidence Graph</h2>
+        <div class="flex items-center gap-gutter-xs">
+          <button type="button" class="px-gutter-sm py-1.5 rounded bg-surface-container border border-outline text-on-surface font-label text-label-md" aria-label="Zoom in">+</button>
+          <button type="button" class="px-gutter-sm py-1.5 rounded bg-surface-container border border-outline text-on-surface font-label text-label-md" aria-label="Zoom out">-</button>
+          <button type="button" class="px-gutter-sm py-1.5 rounded bg-surface-container border border-outline text-on-surface font-label text-label-md">Fit View</button>
+          <button type="button" class="px-gutter-sm py-1.5 rounded bg-primary-container text-on-primary-container font-label text-label-md">Graph</button>
+          <button type="button" class="px-gutter-sm py-1.5 rounded bg-surface-container border border-outline text-on-surface-variant font-label text-label-md">List</button>
+        </div>
+      </div>
+
+      <!-- Structured SVG Evidence Graph -->
+      <div class="bg-surface border border-outline rounded-md p-gutter-md overflow-hidden">
+        <svg viewBox="0 0 600 380" class="w-full h-auto" role="img" aria-label="Evidence graph connecting missing earbuds TRC-2048 to three candidate matches">
+          <!-- Supporting edge (Teal) -->
+          <line x1="300" y1="190" x2="130" y2="85" stroke="#2DD4BF" stroke-width="2.5"></line>
+          <line x1="300" y1="190" x2="470" y2="85" stroke="#F59E0B" stroke-width="2" stroke-dasharray="6 4"></line>
+          <line x1="300" y1="190" x2="130" y2="300" stroke="#F87171" stroke-width="2" stroke-dasharray="4 4"></line>
+          <line x1="300" y1="190" x2="470" y2="300" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="3 3"></line>
+
+          <!-- Candidate 1 (Strong match - Teal) -->
+          <rect x="40" y="45" width="180" height="68" rx="10" fill="#172331" stroke="#2DD4BF" stroke-width="2"></rect>
+          <text x="130" y="72" text-anchor="middle" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="13" font-weight="600">FND-4102 (92%)</text>
+          <text x="130" y="94" text-anchor="middle" fill="#2DD4BF" font-family="Inter, sans-serif" font-size="11">Cafeteria · Matte Black</text>
+
+          <!-- Candidate 2 (Missing info - Amber) -->
+          <rect x="380" y="45" width="180" height="68" rx="10" fill="#172331" stroke="#F59E0B" stroke-width="2"></rect>
+          <text x="470" y="72" text-anchor="middle" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="13" font-weight="600">FND-4089 (76%)</text>
+          <text x="470" y="94" text-anchor="middle" fill="#F59E0B" font-family="Inter, sans-serif" font-size="11">Library · Needs Clue</text>
+
+          <!-- Candidate 3 (Contradiction - Muted Red) -->
+          <rect x="40" y="268" width="180" height="68" rx="10" fill="#172331" stroke="#F87171" stroke-width="2"></rect>
+          <text x="130" y="295" text-anchor="middle" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="13" font-weight="600">FND-3994 (54%)</text>
+          <text x="130" y="317" text-anchor="middle" fill="#F87171" font-family="Inter, sans-serif" font-size="11">Has Carabiner Clip</text>
+
+          <!-- Missing Evidence Node (Grey) -->
+          <rect x="380" y="268" width="180" height="68" rx="10" fill="#111C2B" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="4 4"></rect>
+          <text x="470" y="295" text-anchor="middle" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="13" font-weight="600">Missing Clue</text>
+          <text x="470" y="317" text-anchor="middle" fill="#94A3B8" font-family="Inter, sans-serif" font-size="11">Lid Scuff / Markings</text>
+
+          <!-- Central Node: Missing Item -->
+          <rect x="205" y="152" width="190" height="76" rx="12" fill="#003731" stroke="#2DD4BF" stroke-width="2.5"></rect>
+          <text x="300" y="182" text-anchor="middle" fill="#B5FFF1" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700">TRC-2048 (Lost)</text>
+          <text x="300" y="206" text-anchor="middle" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="12">Black Earbuds Case</text>
+        </svg>
+      </div>
+
+      <!-- Visible Graph Legend -->
+      <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs text-body-sm">
+        <div class="flex items-center gap-gutter-xs">
+          <span class="w-4 h-0.5 bg-primary inline-block"></span>
+          <span class="text-on-surface">Supporting Evidence</span>
+        </div>
+        <div class="flex items-center gap-gutter-xs">
+          <span class="w-4 h-0.5 bg-error inline-block"></span>
+          <span class="text-on-surface">Contradictory Evidence</span>
+        </div>
+        <div class="flex items-center gap-gutter-xs">
+          <span class="w-4 h-0.5 bg-warning inline-block"></span>
+          <span class="text-on-surface">Missing Information</span>
+        </div>
+        <div class="flex items-center gap-gutter-xs">
+          <span class="w-4 h-0.5 bg-on-surface-variant inline-block"></span>
+          <span class="text-on-surface-variant">Unknown Evidence</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Panel: How AI Is Investigating -->
+    <aside class="lg:col-span-3 bg-surface-container-low border border-outline rounded-lg p-gutter-md flex flex-col gap-gutter-md">
+      <h2 class="font-headline text-headline-sm text-on-surface">How AI Is Investigating</h2>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <div class="bg-surface-container border border-outline rounded p-gutter-sm flex flex-col gap-1">
+          <span class="font-label text-label-md text-primary">Identity Agent</span>
+          <p class="font-body text-body-sm text-on-surface-variant">Understands the item&#39;s characteristics.</p>
+        </div>
+        <div class="bg-surface-container border border-outline rounded p-gutter-sm flex flex-col gap-1">
+          <span class="font-label text-label-md text-primary">Detective Agent</span>
+          <p class="font-body text-body-sm text-on-surface-variant">Finds evidence supporting a match.</p>
+        </div>
+        <div class="bg-surface-container border border-outline rounded p-gutter-sm flex flex-col gap-1">
+          <span class="font-label text-label-md text-error">Skeptic Agent</span>
+          <p class="font-body text-body-sm text-on-surface-variant">Checks whether details contradict the match.</p>
+        </div>
+        <div class="bg-surface-container border border-outline rounded p-gutter-sm flex flex-col gap-1">
+          <span class="font-label text-label-md text-warning">Clue Discovery Agent</span>
+          <p class="font-body text-body-sm text-on-surface-variant">Determines the most useful next question.</p>
+        </div>
+        <div class="bg-surface-container border border-outline rounded p-gutter-sm flex flex-col gap-1">
+          <span class="font-label text-label-md text-secondary">Verification Agent</span>
+          <p class="font-body text-body-sm text-on-surface-variant">Evaluates private ownership evidence.</p>
+        </div>
+      </div>
+
+      <details class="pt-gutter-sm border-t border-outline-variant">
+        <summary class="font-label text-label-md text-secondary cursor-pointer">Technical Analysis: Information Gain</summary>
+        <div class="pt-gutter-sm flex flex-col gap-gutter-xs text-body-sm text-on-surface-variant">
+          <p>Question ranked #1 for narrowing 3 candidates:</p>
+          <div class="flex items-center justify-between">
+            <span>Lid scuff / markings</span>
+            <span class="font-mono text-primary">High gain</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+            <div class="h-full w-4/5 bg-primary rounded-full"></div>
+          </div>
+        </div>
+      </details>
+    </aside>
+  </main>
+
+
+
+</body></html>
