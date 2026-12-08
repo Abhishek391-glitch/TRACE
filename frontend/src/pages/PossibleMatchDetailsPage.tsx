@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Lock, ShieldCheck } from 'lucide-react';
 import { api } from '../api/client';
 import type { CandidateMatch, InvestigationDetail, ReportSummary } from '../types/trace';
 import { AppShell } from '../components/AppShell';
@@ -18,42 +19,26 @@ export const PossibleMatchDetailsPage: React.FC = () => {
   const [startingClaim, setStartingClaim] = useState(false);
 
   useEffect(() => {
-    let active = true;
     setLoading(true);
-
     if (caseId && matchId) {
       api
         .getInvestigation(caseId)
         .then((inv) => {
-          if (!active) return;
           setInvestigation(inv);
-          const found = inv.candidates.find((c) => c.candidate_report.id === matchId || c.id === matchId) || null;
+          const found =
+            inv.candidates.find((c) => c.candidate_report.id === matchId || c.id === matchId) || null;
           setCandidate(found);
           if (!found) setError('Candidate match not found.');
         })
-        .catch((err: Error) => {
-          if (active) setError(err.message);
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
+        .catch((err: Error) => setError(err.message))
+        .finally(() => setLoading(false));
     } else if (reportId) {
       api
         .getPublicReport(reportId)
-        .then((rep) => {
-          if (active) setPublicReport(rep);
-        })
-        .catch((err: Error) => {
-          if (active) setError(err.message);
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
+        .then(setPublicReport)
+        .catch((err: Error) => setError(err.message))
+        .finally(() => setLoading(false));
     }
-
-    return () => {
-      active = false;
-    };
   }, [caseId, matchId, reportId]);
 
   const handleClaim = async () => {
@@ -71,8 +56,8 @@ export const PossibleMatchDetailsPage: React.FC = () => {
   if (loading) {
     return (
       <AppShell>
-        <main className="flex-1 max-w-5xl w-full mx-auto px-gutter-md md:px-gutter-xl py-gutter-xl">
-          <div className="h-80 rounded-lg bg-surface-container border border-outline animate-pulse" />
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 md:px-8 py-12">
+          <div className="h-80 rounded-xl bg-stone/60 animate-pulse" />
         </main>
       </AppShell>
     );
@@ -82,8 +67,8 @@ export const PossibleMatchDetailsPage: React.FC = () => {
   if (error || !item) {
     return (
       <AppShell>
-        <main className="flex-1 max-w-5xl w-full mx-auto px-gutter-md md:px-gutter-xl py-gutter-xl">
-          <div className="bg-error-container border border-error rounded-lg p-gutter-lg text-on-error-container">
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 md:px-8 py-12">
+          <div className="bg-danger-soft border border-danger rounded-lg p-6 text-danger">
             {error || 'Item not found'}
           </div>
         </main>
@@ -93,34 +78,30 @@ export const PossibleMatchDetailsPage: React.FC = () => {
 
   return (
     <AppShell>
-      <main className="flex-1 max-w-5xl w-full mx-auto px-gutter-md md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-gutter-xs text-body-sm text-on-surface-variant">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 md:px-8 py-10 md:py-14 flex flex-col gap-8">
+        <nav aria-label="Breadcrumb" className="text-xs font-mono text-muted flex items-center gap-2">
           {investigation ? (
             <>
-              <Link to="/cases" className="hover:text-on-surface">
+              <Link to="/cases" className="hover:text-ink">
                 My Cases
               </Link>
-              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                chevron_right
-              </span>
-              <Link to={`/cases/${investigation.id}`} className="hover:text-on-surface font-mono text-mono-md">
+              <span>/</span>
+              <Link to={`/cases/${investigation.id}`} className="hover:text-ink">
                 {investigation.case_code}
               </Link>
             </>
           ) : (
-            <Link to="/explore" className="hover:text-on-surface">
-              Explore Items
+            <Link to="/explore" className="hover:text-ink">
+              Explore
             </Link>
           )}
-          <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-            chevron_right
-          </span>
-          <span className="text-on-surface font-mono text-mono-md">{item.case_code}</span>
+          <span>/</span>
+          <span className="text-ink">{item.case_code}</span>
         </nav>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xl items-start">
-          <div className="md:col-span-5 flex flex-col gap-gutter-md">
-            <div className="aspect-[4/3] rounded-lg overflow-hidden border border-outline bg-surface-container-low">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+          <div className="md:col-span-5 flex flex-col gap-3">
+            <div className="aspect-[4/3] rounded-xl overflow-hidden border border-stone-dark bg-stone">
               <img
                 src={item.image_url || FALLBACK_ITEM_SVG}
                 alt={item.title}
@@ -130,78 +111,72 @@ export const PossibleMatchDetailsPage: React.FC = () => {
                 className="w-full h-full object-cover"
               />
             </div>
-            <div className="bg-surface-container-low border border-outline rounded-md p-gutter-md flex items-center justify-between">
-              <span className="font-body text-body-sm text-on-surface-variant">
-                {item.report_type === 'found' ? 'Found item ID' : 'Lost item ID'}
-              </span>
-              <span className="font-mono text-mono-md text-on-surface">{item.case_code}</span>
+            <div className="bg-paper border border-stone-dark rounded-lg px-4 py-3 flex items-center justify-between text-xs">
+              <span className="text-muted">Registry Identifier</span>
+              <span className="font-mono font-semibold text-ink">{item.case_code}</span>
             </div>
           </div>
 
-          <div className="md:col-span-7 flex flex-col gap-gutter-lg">
-            <div className="flex flex-col gap-gutter-xs">
-              <div className="flex items-center gap-gutter-sm">
+          <div className="md:col-span-7 flex flex-col gap-6">
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2.5">
                 {candidate ? (
                   <>
                     <StatusBadge
                       variant={
                         candidate.status_label === 'strong'
-                          ? 'primary'
+                          ? 'recovery'
                           : candidate.status_label === 'conflict'
-                            ? 'error'
-                            : 'warning'
+                            ? 'danger'
+                            : 'amber'
                       }
                     >
                       {candidate.status_text}
                     </StatusBadge>
-                    <span className="font-mono text-mono-md text-primary tabular-nums">
-                      {Math.round(candidate.overall_score * 100)}% similarity
+                    <span className="font-mono text-xs font-semibold text-ink">
+                      {Math.round(candidate.overall_score * 100)}% compatibility
                     </span>
                   </>
                 ) : (
-                  <StatusBadge variant={item.report_type === 'lost' ? 'warning' : 'primary'}>
+                  <StatusBadge variant={item.report_type === 'lost' ? 'signal' : 'recovery'}>
                     {item.report_type === 'lost' ? 'Lost Item' : 'Found Item'}
                   </StatusBadge>
                 )}
               </div>
-              <h1 className="font-headline text-headline-lg text-on-surface">{item.title}</h1>
-              <p className="font-body text-body-md text-on-surface-variant">
+              <h1 className="font-headline text-3xl sm:text-4xl font-bold text-ink">{item.title}</h1>
+              <p className="text-sm text-muted">
                 {item.report_type === 'found' ? 'Found' : 'Last seen'} at {item.location_name} ·{' '}
-                {new Date(item.event_time).toLocaleString()}
+                <span className="font-mono">{new Date(item.event_time).toLocaleString()}</span>
               </p>
             </div>
 
             {candidate ? (
               <>
-                <div className="bg-surface-container-low border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
-                  <h2 className="font-title text-title-md text-on-surface">Details That Match</h2>
-                  <ul className="flex flex-col gap-gutter-sm">
+                <div className="bg-paper border border-stone-dark rounded-xl p-6 flex flex-col gap-4">
+                  <h2 className="font-headline text-lg font-bold text-ink">Details That Match</h2>
+                  <ul className="flex flex-col gap-2.5 text-sm text-ink">
                     {candidate.evidence.supporting_evidence.length > 0 ? (
                       candidate.evidence.supporting_evidence.map((line, i) => (
-                        <li key={i} className="flex items-start gap-gutter-sm">
-                          <span className="material-symbols-outlined text-primary text-title-md mt-0.5" aria-hidden="true">
-                            check_circle
-                          </span>
-                          <span className="font-body text-body-md text-on-surface">{line}</span>
+                        <li key={i} className="flex items-start gap-2.5">
+                          <CheckCircle2 className="w-4 h-4 text-recovery shrink-0 mt-0.5" />
+                          <span>{line}</span>
                         </li>
                       ))
                     ) : (
-                      <li className="font-body text-body-md text-on-surface-variant">
-                        General category and timeframe alignment.
-                      </li>
+                      <li className="text-muted">General category and timeframe alignment.</li>
                     )}
                   </ul>
 
                   {candidate.evidence.conflicting_evidence.length > 0 && (
-                    <div className="pt-gutter-sm border-t border-outline-variant flex flex-col gap-gutter-sm">
-                      <h3 className="font-title text-title-md text-error">Details That Don&apos;t Match</h3>
-                      <ul className="flex flex-col gap-gutter-xs">
+                    <div className="pt-4 border-t border-stone flex flex-col gap-2.5">
+                      <h3 className="font-headline text-base font-bold text-danger">
+                        Details That Don&apos;t Match
+                      </h3>
+                      <ul className="flex flex-col gap-2 text-sm text-ink">
                         {candidate.evidence.conflicting_evidence.map((line, i) => (
-                          <li key={i} className="flex items-start gap-gutter-sm">
-                            <span className="material-symbols-outlined text-error text-title-md mt-0.5" aria-hidden="true">
-                              cancel
-                            </span>
-                            <span className="font-body text-body-md text-on-surface">{line}</span>
+                          <li key={i} className="flex items-start gap-2.5">
+                            <AlertTriangle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
+                            <span>{line}</span>
                           </li>
                         ))}
                       </ul>
@@ -209,64 +184,64 @@ export const PossibleMatchDetailsPage: React.FC = () => {
                   )}
                 </div>
 
-                <div className="bg-surface-container-low border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
-                  <h2 className="font-title text-title-md text-on-surface">Needs Verification</h2>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    Private ownership details (such as internal markings and contents) are hidden. Answer a private check to confirm this item is yours.
+                <div className="bg-stone/50 border border-stone-dark rounded-xl p-5 flex items-start gap-3">
+                  <Lock className="w-4 h-4 text-signal shrink-0 mt-0.5" />
+                  <p className="text-sm text-ink-soft leading-relaxed">
+                    Private ownership details (such as internal markings and contents) remain locked. Complete a Private Ownership Check to confirm this item belongs to you.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-gutter-md pt-gutter-sm">
+                <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
                     disabled={startingClaim}
                     onClick={() => void handleClaim()}
-                    className="inline-flex items-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary text-on-primary hover:opacity-90 font-label text-label-lg disabled:opacity-60"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-signal text-paper font-semibold text-sm hover:opacity-90 disabled:opacity-60"
                   >
+                    <ShieldCheck className="w-4 h-4" />
                     <span>{startingClaim ? 'Preparing Check...' : 'Claim & Verify Ownership'}</span>
-                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                      verified_user
-                    </span>
                   </button>
                   <Link
                     to={`/cases/${investigation?.id}`}
-                    className="inline-flex items-center gap-gutter-xs px-gutter-md py-3 rounded bg-surface-container border border-outline text-on-surface hover:bg-surface-container-high font-label text-label-lg"
+                    className="inline-flex items-center gap-1.5 px-5 py-3.5 rounded-full bg-paper border border-stone-dark text-ink font-semibold text-sm hover:border-ink"
                   >
+                    <ArrowLeft className="w-4 h-4" />
                     <span>Back to Investigation</span>
                   </Link>
                 </div>
               </>
             ) : (
               <>
-                <div className="bg-surface-container-low border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
-                  <h2 className="font-title text-title-md text-on-surface">Unique Item Details (Public)</h2>
-                  <p className="font-body text-body-md text-on-surface-variant">{item.description}</p>
-                  <div className="flex flex-wrap gap-gutter-xs">
-                    {item.public_dna.map((attr) => (
-                      <span
-                        key={attr.attribute_name}
-                        className="px-2.5 py-1 rounded bg-surface-container border border-outline font-body text-body-sm text-on-surface"
-                      >
-                        <strong className="text-on-surface-variant capitalize">
-                          {attr.attribute_name.replace(/_/g, ' ')}:
-                        </strong>{' '}
-                        {attr.value}
-                      </span>
-                    ))}
+                <div className="bg-paper border border-stone-dark rounded-xl p-6 flex flex-col gap-4">
+                  <h2 className="font-headline text-lg font-bold text-ink">Public Item Details</h2>
+                  <p className="text-sm text-ink-soft leading-relaxed">{item.description}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {item.public_dna
+                      .filter((a) => a.value !== 'unknown')
+                      .map((attr) => (
+                        <span
+                          key={attr.attribute_name}
+                          className="px-2.5 py-1 rounded bg-ivory border border-stone-dark text-xs text-ink"
+                        >
+                          <strong className="capitalize text-muted">
+                            {attr.attribute_name.replace(/_/g, ' ')}:
+                          </strong>{' '}
+                          {attr.value}
+                        </span>
+                      ))}
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-gutter-md">
+                <div className="flex flex-wrap items-center gap-3">
                   <Link
                     to="/report-lost"
-                    className="inline-flex items-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary text-on-primary font-label text-label-lg"
+                    className="px-6 py-3 rounded-full bg-ink text-ivory hover:bg-signal text-sm font-semibold transition-colors"
                   >
-                    <span>Report Missing &amp; Match With This</span>
-                    <span className="material-symbols-outlined text-title-md">arrow_forward</span>
+                    Report Missing &amp; Match With This
                   </Link>
                   <Link
                     to="/explore"
-                    className="px-gutter-md py-3 rounded bg-surface-container border border-outline text-on-surface font-label text-label-lg"
+                    className="px-5 py-3 rounded-full bg-paper border border-stone-dark text-ink text-sm font-semibold"
                   >
                     Back to Explore
                   </Link>

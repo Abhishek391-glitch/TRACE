@@ -23,7 +23,7 @@ export const SettingsPage: React.FC = () => {
         campus_staff_opted_in: staffOptIn,
       });
       setUser(updated);
-      setStatusMsg('Account preferences updated.');
+      setStatusMsg('Account preferences saved.');
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Update failed');
     } finally {
@@ -46,71 +46,73 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <AppShell>
-      <main className="flex-1 max-w-3xl w-full mx-auto px-gutter-md md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl">
-        <div className="flex flex-col gap-gutter-xs">
-          <h1 className="font-headline text-headline-lg text-on-surface">Account &amp; Demonstration Settings</h1>
-          <p className="font-body text-body-md text-on-surface-variant">
-            Manage your profile, AI status, and isolated demonstration workspace.
-          </p>
+      <main className="flex-1 max-w-3xl w-full mx-auto px-4 md:px-8 py-10 md:py-14 flex flex-col gap-8">
+        <div className="border-b border-stone-dark pb-6">
+          <span className="font-mono text-xs uppercase tracking-widest text-muted">
+            Preferences &amp; Sandbox
+          </span>
+          <h1 className="font-headline text-4xl font-bold text-ink mt-1">
+            Account &amp; Demo Workspace.
+          </h1>
         </div>
 
         {statusMsg && (
-          <div className="bg-primary-container border border-primary rounded-md p-gutter-md text-on-primary-container font-body text-body-md">
+          <div className="bg-recovery-soft border border-recovery/40 rounded-lg p-4 text-sm text-recovery font-medium">
             {statusMsg}
           </div>
         )}
 
-        <section className="bg-surface-container border border-outline rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+        <section className="bg-paper border border-stone-dark rounded-xl p-6 flex flex-col gap-5">
           <div className="flex items-center justify-between">
-            <h2 className="font-headline text-headline-sm text-on-surface">Profile</h2>
-            <StatusBadge variant={aiMode === 'gemini_live' ? 'primary' : 'warning'}>
-              {aiMode === 'gemini_live' ? 'Gemini Multimodal Live' : 'Limited Local AI Mode (No API Key)'}
+            <h2 className="font-headline text-xl font-bold text-ink">Profile</h2>
+            <StatusBadge variant={aiMode === 'gemini_live' ? 'recovery' : 'amber'}>
+              {aiMode === 'gemini_live' ? 'Gemini Multimodal Live' : 'Limited Local AI Mode'}
             </StatusBadge>
           </div>
 
-          <form onSubmit={handleSave} className="flex flex-col gap-gutter-md">
-            <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">Display name</span>
+          <form onSubmit={handleSave} className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-semibold text-ink-soft">Display name</span>
               <input
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="rounded bg-surface-container-low border border-outline px-gutter-md py-2.5 text-body-md text-on-surface"
+                className="rounded border border-stone-dark bg-ivory/60 px-3 py-2.5 text-sm text-ink"
               />
             </label>
 
-            <label className="inline-flex items-center gap-gutter-sm cursor-pointer">
+            <label className="inline-flex items-center gap-2.5 cursor-pointer text-sm text-ink-soft">
               <input
                 type="checkbox"
                 checked={staffOptIn}
                 onChange={(e) => setStaffOptIn(e.target.checked)}
-                className="rounded bg-surface-container-low border-outline text-primary"
+                className="rounded border-stone-dark text-signal"
               />
-              <span className="font-body text-body-md text-on-surface">
-                Participate as opted-in campus desk staff for reverse-search alerts
-              </span>
+              <span>Participate as opted-in campus desk staff for reverse-search alerts</span>
             </label>
 
             <button
               type="submit"
               disabled={busy}
-              className="w-fit px-gutter-lg py-2.5 rounded bg-primary text-on-primary font-label text-label-lg"
+              className="w-fit px-6 py-2.5 rounded-full bg-ink text-ivory hover:bg-signal text-sm font-semibold transition-colors"
             >
               Save Changes
             </button>
           </form>
         </section>
 
-        <section className="bg-surface-container-low border border-outline rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+        <section className="bg-paper border border-stone-dark rounded-xl p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-headline text-headline-sm text-on-surface">Isolated Demonstration Workspace</h2>
-            {demoMode && <StatusBadge variant="secondary">Demo Active</StatusBadge>}
+            <h2 className="font-headline text-xl font-bold text-ink">
+              Isolated Demonstration Workspace
+            </h2>
+            {demoMode && <StatusBadge variant="signal">Demo Active</StatusBadge>}
           </div>
-          <p className="font-body text-body-md text-on-surface-variant">
-            Switch personas to test the complete end-to-end investigation, information-gain clue deduction, double-blind verification, finder approval, and atomic handover code flow.
+          <p className="text-sm text-muted leading-relaxed">
+            Switch between Owner, Finder, and Staff roles to experience the full autonomous investigation, Information-Gain clue deduction, double-blind ownership verification, finder approval, and atomic handover code flow.
           </p>
 
-          <div className="flex flex-wrap gap-gutter-sm">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={busy}
@@ -118,7 +120,7 @@ export const SettingsPage: React.FC = () => {
                 await loginDemo('owner');
                 navigate('/cases');
               }}
-              className="px-gutter-md py-2 rounded bg-surface-container border border-outline text-on-surface hover:bg-surface-container-high font-label text-label-md"
+              className="px-4 py-2 rounded-full bg-ivory border border-stone-dark hover:border-ink text-xs font-semibold text-ink"
             >
               Switch to Owner (Alex Rivera)
             </button>
@@ -129,7 +131,7 @@ export const SettingsPage: React.FC = () => {
                 await loginDemo('finder');
                 navigate('/recovery');
               }}
-              className="px-gutter-md py-2 rounded bg-surface-container border border-outline text-on-surface hover:bg-surface-container-high font-label text-label-md"
+              className="px-4 py-2 rounded-full bg-ivory border border-stone-dark hover:border-ink text-xs font-semibold text-ink"
             >
               Switch to Finder (Maya Chen)
             </button>
@@ -140,7 +142,7 @@ export const SettingsPage: React.FC = () => {
                 await loginDemo('staff');
                 navigate('/recovery');
               }}
-              className="px-gutter-md py-2 rounded bg-surface-container border border-outline text-on-surface hover:bg-surface-container-high font-label text-label-md"
+              className="px-4 py-2 rounded-full bg-ivory border border-stone-dark hover:border-ink text-xs font-semibold text-ink"
             >
               Switch to Campus Staff
             </button>
@@ -148,7 +150,7 @@ export const SettingsPage: React.FC = () => {
               type="button"
               disabled={busy}
               onClick={() => void handleResetDemo()}
-              className="px-gutter-md py-2 rounded bg-secondary-container text-on-secondary-container font-label text-label-md"
+              className="px-4 py-2 rounded-full bg-signal text-paper text-xs font-semibold"
             >
               Reset Demo Seed Data
             </button>

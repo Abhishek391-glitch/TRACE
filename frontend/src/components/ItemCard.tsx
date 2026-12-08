@@ -1,72 +1,100 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowUpRight } from 'lucide-react';
 import type { ReportSummary } from '../types/trace';
 import { StatusBadge } from './StatusBadge';
 
 export const FALLBACK_ITEM_SVG =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="#111C2B"/><circle cx="200" cy="140" r="46" fill="#003731" stroke="#2DD4BF" stroke-width="2"/><text x="200" y="148" text-anchor="middle" fill="#B5FFF1" font-family="Inter,sans-serif" font-size="14" font-weight="600">TRACE</text><text x="200" y="218" text-anchor="middle" fill="#94A3B8" font-family="Inter,sans-serif" font-size="13">No photo provided</text></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="#E5E2DA"/><circle cx="240" cy="165" r="46" fill="none" stroke="#111111" stroke-width="2"/><circle cx="240" cy="165" r="8" fill="#FF5126"/><text x="240" y="246" text-anchor="middle" fill="#666666" font-family="sans-serif" font-size="13" font-weight="500">NO PHOTOGRAPH PROVIDED</text></svg>`,
   );
 
 interface ItemCardProps {
   item: ReportSummary;
   linkTo?: string;
-  linkLabel?: string;
 }
 
-export const ItemCard: React.FC<ItemCardProps> = ({
-  item,
-  linkTo = `/items/${item.id}`,
-  linkLabel = 'View Item Details',
-}) => {
+export const ItemCard: React.FC<ItemCardProps> = ({ item, linkTo = `/items/${item.id}` }) => {
   const isLost = item.report_type === 'lost';
   const badgeVariant =
-    item.status === 'verification'
-      ? 'secondary'
-      : isLost
-        ? 'warning'
-        : 'primary';
-
+    item.status === 'verification' ? 'amber' : isLost ? 'signal' : 'recovery';
   const badgeText =
     item.status === 'verification'
-      ? 'Awaiting Verification'
+      ? 'Verifying'
       : isLost
-        ? 'Lost'
-        : 'Found';
+        ? 'Lost Report'
+        : 'Found Item';
 
   const dateLabel = new Date(item.event_time).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
   });
 
+  const knownTags = item.public_dna
+    .filter((a) => a.value !== 'unknown' && a.attribute_name !== 'category')
+    .slice(0, 3);
+
   return (
-    <article className="bg-surface-container border border-outline rounded-md overflow-hidden flex flex-col h-full">
-      <div className="aspect-[4/3] w-full bg-surface-container-low overflow-hidden">
+    <Link
+      to={linkTo}
+      className="group relative bg-paper border border-stone-dark hover:border-ink rounded-md overflow-hidden flex flex-col h-full transition-colors duration-200"
+    >
+      {/* Animated signal orange edge trace on hover */}
+      <span
+        aria-hidden="true"
+        className="absolute top-0 left-0 h-[2px] w-0 bg-signal group-hover:w-full transition-all duration-300 ease-editorial z-20"
+      />
+
+      <div className="relative aspect-[4/3] w-full bg-stone overflow-hidden">
         <img
           src={item.image_url || FALLBACK_ITEM_SVG}
           alt={item.title}
+          loading="lazy"
           onError={(e) => {
             (e.currentTarget as HTMLImageElement).src = FALLBACK_ITEM_SVG;
           }}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-editorial"
         />
-      </div>
-      <div className="p-gutter-md flex flex-col justify-between gap-gutter-sm flex-1">
-        <div className="flex flex-col gap-gutter-xs">
+        <div className="absolute top-3 left-3">
           <StatusBadge variant={badgeVariant}>{badgeText}</StatusBadge>
-          <h2 className="font-title text-title-md text-on-surface">{item.title}</h2>
-          <p className="font-body text-body-sm text-on-surface-variant line-clamp-2">{item.description}</p>
         </div>
-        <div className="pt-gutter-sm border-t border-outline-variant flex flex-col gap-gutter-xs">
-          <span className="font-body text-body-sm text-on-surface-variant">
-            {item.location_name} · {dateLabel}
+        <span className="absolute top-3 right-3 px-2 py-0.5 rounded bg-paper/90 border border-stone-dark font-mono text-[11px] text-ink">
+          {item.case_code}
+        </span>
+      </div>
+
+      <div className="p-4 flex flex-col justify-between gap-3 flex-1">
+        <div className="flex flex-col gap-1.5">
+          <h2 className="font-headline text-base font-semibold text-ink group-hover:text-signal transition-colors duration-150">
+            {item.title}
+          </h2>
+          <p className="text-sm text-muted line-clamp-2 leading-relaxed">{item.description}</p>
+
+          {knownTags.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-1">
+              {knownTags.map((tag) => (
+                <span
+                  key={tag.attribute_name}
+                  className="px-2 py-0.5 rounded bg-ivory border border-stone-dark text-[11px] text-ink-soft"
+                >
+                  {tag.value}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="pt-3 border-t border-stone flex items-center justify-between gap-2 text-xs">
+          <span className="text-muted truncate">
+            {item.location_name} · <span className="font-mono">{dateLabel}</span>
           </span>
-          <Link to={linkTo} className="font-label text-label-md text-primary hover:underline">
-            {linkLabel}
-          </Link>
+          <span className="inline-flex items-center gap-0.5 font-semibold text-ink group-hover:text-signal shrink-0">
+            View Item
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </span>
         </div>
       </div>
-    </article>
+    </Link>
   );
 };

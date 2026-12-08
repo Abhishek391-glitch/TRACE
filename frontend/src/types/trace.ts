@@ -78,12 +78,23 @@ export interface ClueQuestion {
   answer_text?: string | null;
 }
 
+export interface ReplayCandidateSnapshot {
+  candidate_report_id: string;
+  case_code: string;
+  title: string;
+  score: number;
+  status_label: 'strong' | 'needs_info' | 'conflict';
+}
+
 export interface AgentEventItem {
   id: string;
   agent_name: string;
   action: string;
   summary: string;
-  details?: Record<string, unknown> | null;
+  details?: {
+    candidate_snapshot?: ReplayCandidateSnapshot[];
+    [key: string]: unknown;
+  } | null;
   created_at: string;
 }
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Check, CheckCircle2, Circle, Disc, ShieldCheck } from 'lucide-react';
 import { api } from '../api/client';
 import type { RecoveryRecord } from '../types/trace';
 import { AppShell } from '../components/AppShell';
@@ -74,7 +75,7 @@ export const RecoveryPage: React.FC = () => {
   };
 
   const formatExpiry = (iso?: string | null) => {
-    if (!iso) return 'Active 24h window';
+    if (!iso) return '24h window';
     const diffMs = new Date(iso).getTime() - Date.now();
     if (diffMs <= 0) return 'Expired';
     const hours = Math.floor(diffMs / 3600000);
@@ -84,24 +85,24 @@ export const RecoveryPage: React.FC = () => {
 
   return (
     <AppShell>
-      <main className="flex-1 max-w-5xl w-full mx-auto px-gutter-md md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 md:px-8 py-10 md:py-14 flex flex-col gap-8">
         {loading ? (
-          <div className="h-72 rounded-lg bg-surface-container border border-outline animate-pulse" />
+          <div className="h-72 rounded-xl bg-stone/60 animate-pulse" />
         ) : !record ? (
-          <section className="bg-surface-container-low border border-outline rounded-lg p-gutter-xl text-center flex flex-col items-center gap-gutter-md">
-            <span className="material-symbols-outlined text-headline-lg text-on-surface-variant">handshake</span>
-            <h1 className="font-headline text-headline-md text-on-surface">No active recoveries yet</h1>
-            <p className="font-body text-body-md text-on-surface-variant max-w-md">
-              Once your ownership evidence is approved by the finder or campus staff, your secure recovery code and safe pickup desk will appear here.
+          <section className="bg-paper border border-stone-dark rounded-xl p-12 text-center flex flex-col items-center gap-4">
+            <ShieldCheck className="w-10 h-10 text-muted" />
+            <h1 className="font-headline text-2xl font-bold text-ink">No active recoveries yet</h1>
+            <p className="text-sm text-muted max-w-md">
+              Once ownership verification is approved by the finder or campus staff, your single-use recovery code and safe pickup point will appear here.
             </p>
-            <Link to="/cases" className="px-gutter-lg py-2.5 rounded bg-primary text-on-primary font-label text-label-lg">
+            <Link to="/cases" className="px-6 py-2.5 rounded-full bg-ink text-ivory text-sm font-semibold">
               View My Cases
             </Link>
           </section>
         ) : (
           <>
             {(recoveries.length > 1 || pendingApprovals.length > 0) && (
-              <div className="flex flex-wrap items-center gap-gutter-sm">
+              <div className="flex flex-wrap gap-2">
                 {[...recoveries, ...pendingApprovals].map((item) => (
                   <button
                     key={item.id}
@@ -110,65 +111,65 @@ export const RecoveryPage: React.FC = () => {
                       setRecord(item);
                       setCodeInput(item.recovery_code || '');
                     }}
-                    className={`px-gutter-md py-2 rounded font-label text-label-md border ${
+                    className={`px-4 py-2 rounded-full text-xs font-semibold border transition-colors ${
                       record.id === item.id
-                        ? 'bg-primary-container border-primary text-on-primary-container'
-                        : 'bg-surface-container border-outline text-on-surface-variant'
+                        ? 'bg-ink text-ivory border-ink'
+                        : 'bg-paper text-muted border-stone-dark hover:text-ink'
                     }`}
                   >
-                    {item.case_code} · {item.item_title}
+                    <span className="font-mono mr-1.5">{item.case_code}</span>
+                    {item.item_title}
                   </button>
                 ))}
               </div>
             )}
 
-            <div className="flex flex-col gap-gutter-xs">
-              <span className="font-mono text-mono-md text-primary">
-                Case {record.case_code} ·{' '}
+            <div className="border-b border-stone-dark pb-6">
+              <span className="font-mono text-xs text-signal">
+                {record.case_code} ·{' '}
                 {record.status === 'ready_for_pickup'
                   ? 'Authorized for Pickup'
                   : record.status === 'collected'
-                    ? 'Collected'
+                    ? 'Recovered'
                     : 'Awaiting Finder Approval'}
               </span>
-              <h1 className="font-headline text-headline-lg text-on-surface">
+              <h1 className="font-headline text-4xl sm:text-5xl font-bold tracking-tight text-ink mt-1">
                 {record.status === 'awaiting_finder_approval'
-                  ? 'Finder Approval & Handover Setup'
-                  : 'Collect Your Item'}
+                  ? 'Finder approval & handover.'
+                  : 'Collect your item.'}
               </h1>
-              <p className="font-body text-body-md text-on-surface-variant">
+              <p className="text-base text-muted mt-1">
                 {record.status === 'awaiting_finder_approval'
-                  ? 'Ownership evidence has been submitted. The finder or authorized campus staff must approve release before a pickup code is issued.'
-                  : `Your ownership has been approved. Use the code below to pick up your ${record.item_title.toLowerCase()}.`}
+                  ? 'Ownership evidence has been submitted. The finder or authorized campus staff must approve release before issuing a handover code.'
+                  : `Your ownership has been verified. Present the single-use code below when collecting your ${record.item_title.toLowerCase()}.`}
               </p>
             </div>
 
             {error && (
-              <div className="bg-error-container border border-error rounded-md p-gutter-md text-on-error-container font-body text-body-md">
+              <div className="bg-danger-soft border border-danger rounded-md p-4 text-sm text-danger">
                 {error}
               </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
-              {/* Left: Recovery Code & Timeline */}
-              <div className="lg:col-span-6 flex flex-col gap-gutter-lg">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              <div className="lg:col-span-6 flex flex-col gap-6">
                 {record.status === 'awaiting_finder_approval' ? (
-                  <section className="bg-surface-container border-2 border-warning rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+                  <section className="bg-paper border-2 border-signal rounded-xl p-6 flex flex-col gap-4">
                     <div className="flex items-center justify-between">
-                      <StatusBadge variant="warning">Pending Finder Approval</StatusBadge>
-                      <span className="font-mono text-mono-md text-on-surface-variant">{record.case_code}</span>
+                      <StatusBadge variant="signal">Pending Finder Approval</StatusBadge>
+                      <span className="font-mono text-xs text-muted">{record.case_code}</span>
                     </div>
-                    <p className="font-body text-body-md text-on-surface">
+                    <p className="text-sm text-ink-soft leading-relaxed">
                       {record.verification_summary ||
-                        'Claimant ownership check matched key private attributes. Awaiting finder or staff release approval.'}
+                        'Claimant completed the private check. Release requires finder or staff confirmation.'}
                     </p>
                     {record.can_approve_as_finder ? (
-                      <div className="flex flex-wrap gap-gutter-sm pt-gutter-xs">
+                      <div className="flex flex-wrap gap-2 pt-2">
                         <button
                           type="button"
                           disabled={submitting}
                           onClick={() => void handleFinderDecision(record.claim_id, 'approve')}
-                          className="flex-1 px-gutter-md py-3 rounded bg-primary text-on-primary font-label text-label-lg"
+                          className="flex-1 px-5 py-3 rounded-full bg-recovery text-paper text-sm font-semibold hover:opacity-90"
                         >
                           Approve Release &amp; Issue Code
                         </button>
@@ -176,128 +177,114 @@ export const RecoveryPage: React.FC = () => {
                           type="button"
                           disabled={submitting}
                           onClick={() => void handleFinderDecision(record.claim_id, 'reject')}
-                          className="px-gutter-md py-3 rounded bg-surface-container-low border border-error text-error font-label text-label-lg"
+                          className="px-5 py-3 rounded-full bg-paper border border-danger text-danger text-sm font-semibold"
                         >
-                          Reject Claim
+                          Decline
                         </button>
                       </div>
                     ) : (
-                      <p className="font-body text-body-sm text-on-surface-variant">
-                        Tip: In Demo Workspace, switch to the Finder persona (Maya) from the top-right account menu to approve release.
+                      <p className="text-xs text-muted">
+                        Demo tip: switch to the Finder persona (Maya) in the top-right account menu to approve release.
                       </p>
                     )}
                   </section>
                 ) : (
-                  <section className="bg-surface-container border-2 border-primary rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+                  <section className="bg-obsidian text-ivory border border-obsidian-line rounded-xl p-6 flex flex-col gap-4">
                     <div className="flex items-center justify-between">
-                      <span className="font-label text-label-lg text-primary">Authorized Recovery Code</span>
-                      <StatusBadge variant="warning" className="tabular-nums">
-                        {formatExpiry(record.expires_at)}
-                      </StatusBadge>
+                      <span className="font-mono text-xs uppercase tracking-wider text-recovery">
+                        Authorized Recovery Code
+                      </span>
+                      <span className="font-mono text-xs text-amber">{formatExpiry(record.expires_at)}</span>
                     </div>
-                    <div className="bg-surface-container-low border border-outline rounded-md py-gutter-lg text-center">
-                      <span className="font-headline text-display-lg-mobile text-on-surface tracking-widest tabular-nums">
-                        {record.recovery_code || '--------'}
+                    <div className="bg-obsidian-elevated border border-obsidian-line rounded-lg py-6 text-center">
+                      <span className="font-mono text-3xl sm:text-4xl font-bold tracking-[0.22em] text-ivory">
+                        {record.recovery_code || '••••••••'}
                       </span>
                     </div>
-                    <p className="font-body text-body-md text-on-surface-variant">
-                      Show this code to the authorized finder or staff member during collection.
+                    <p className="text-xs text-stone-dark/75">
+                      Show this single-use code to the authorized finder or campus desk staff during collection.
                     </p>
                   </section>
                 )}
 
                 {/* Recovery Timeline */}
-                <section className="bg-surface-container-low border border-outline rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
-                  <h2 className="font-headline text-headline-sm text-on-surface">Recovery Timeline</h2>
-                  <ol className="flex flex-col gap-gutter-sm">
-                    {record.timeline.map((step) => {
-                      const icon =
-                        step.state === 'done'
-                          ? 'check_circle'
-                          : step.state === 'active'
-                            ? 'radio_button_checked'
-                            : 'radio_button_unchecked';
-                      const color =
-                        step.state === 'done'
-                          ? 'text-primary'
-                          : step.state === 'active'
-                            ? 'text-secondary'
-                            : 'text-on-surface-variant';
-                      return (
-                        <li key={step.label} className={`flex items-center gap-gutter-sm ${color}`}>
-                          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                            {icon}
-                          </span>
-                          <span
-                            className={
-                              step.state === 'active'
-                                ? 'font-title text-title-md text-on-surface'
-                                : step.state === 'done'
-                                  ? 'font-body text-body-md text-on-surface'
-                                  : 'font-body text-body-md'
-                            }
-                          >
-                            {step.label}
-                          </span>
-                        </li>
-                      );
-                    })}
+                <section className="bg-paper border border-stone-dark rounded-xl p-6 flex flex-col gap-4">
+                  <h2 className="font-headline text-xl font-bold text-ink">Recovery Timeline</h2>
+                  <ol className="flex flex-col gap-3">
+                    {record.timeline.map((step) => (
+                      <li key={step.label} className="flex items-center gap-3 text-sm">
+                        {step.state === 'done' ? (
+                          <CheckCircle2 className="w-4 h-4 text-recovery shrink-0" />
+                        ) : step.state === 'active' ? (
+                          <Disc className="w-4 h-4 text-signal shrink-0" />
+                        ) : (
+                          <Circle className="w-4 h-4 text-stone-dark shrink-0" />
+                        )}
+                        <span
+                          className={
+                            step.state === 'active'
+                              ? 'font-semibold text-ink'
+                              : step.state === 'done'
+                                ? 'text-ink-soft'
+                                : 'text-muted'
+                          }
+                        >
+                          {step.label}
+                        </span>
+                      </li>
+                    ))}
                   </ol>
                 </section>
               </div>
 
-              {/* Right: Safe Collection Location */}
-              <div className="lg:col-span-6 flex flex-col gap-gutter-lg">
-                <section className="bg-surface-container border border-outline rounded-lg overflow-hidden flex flex-col">
+              {/* Right: Safe Handover Location */}
+              <div className="lg:col-span-6 flex flex-col gap-6">
+                <section className="bg-paper border border-stone-dark rounded-xl overflow-hidden flex flex-col">
                   <CampusMap
                     lat={record.handover_lat}
                     lng={record.handover_lng}
                     label={record.handover_location_name}
                   />
-                  <div className="p-gutter-lg flex flex-col gap-gutter-md">
+                  <div className="p-6 flex flex-col gap-4">
                     <div>
-                      <span className="font-label text-label-md text-primary">
-                        Suggested Safe Collection Location
+                      <span className="font-mono text-xs uppercase tracking-wider text-recovery">
+                        Suggested Safe Collection Point
                       </span>
-                      <h2 className="font-headline text-headline-sm text-on-surface">
+                      <h2 className="font-headline text-xl font-bold text-ink mt-1">
                         {record.handover_location_name}
                       </h2>
-                      <p className="font-body text-body-md text-on-surface-variant">
-                        {record.handover_address}
-                      </p>
+                      <p className="text-sm text-muted">{record.handover_address}</p>
                     </div>
 
-                    <div className="bg-surface-container-low border border-outline rounded-md p-gutter-md flex flex-col gap-gutter-xs">
-                      <span className="font-label text-label-md text-on-surface">Collection instructions</span>
-                      <p className="font-body text-body-sm text-on-surface-variant">
+                    <div className="bg-ivory border border-stone-dark rounded-lg p-4">
+                      <span className="text-xs font-semibold text-ink">Collection instructions</span>
+                      <p className="text-xs text-muted mt-1 leading-relaxed">
                         {record.handover_instructions}
                       </p>
                     </div>
 
                     {record.status === 'ready_for_pickup' && (
-                      <div className="flex flex-col gap-gutter-sm">
-                        <label className="flex flex-col gap-gutter-xs">
-                          <span className="font-label text-label-md text-on-surface">
-                            Enter recovery code to confirm atomic handover
+                      <div className="flex flex-col gap-3 pt-1">
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-semibold text-ink-soft">
+                            Confirm handover with recovery code
                           </span>
                           <input
                             type="text"
                             value={codeInput}
                             onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-                            placeholder="TRC-XXXX"
-                            className="rounded bg-surface-container-low border border-outline px-gutter-md py-2.5 font-mono text-mono-md text-on-surface uppercase"
+                            placeholder="TRC-XXXXXX"
+                            className="rounded border border-stone-dark bg-ivory/60 px-4 py-2.5 font-mono text-sm text-ink uppercase"
                           />
                         </label>
                         <button
                           type="button"
                           disabled={submitting || !codeInput.trim()}
                           onClick={() => void handleConfirmHandover()}
-                          className="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-3 rounded bg-primary text-on-primary hover:opacity-90 font-label text-label-lg disabled:opacity-60"
+                          className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-recovery text-paper hover:opacity-90 font-semibold text-sm disabled:opacity-50"
                         >
-                          <span>{submitting ? 'Confirming...' : 'Confirm Item Collected'}</span>
-                          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                            check
-                          </span>
+                          <Check className="w-4 h-4" />
+                          <span>{submitting ? 'Confirming Handover...' : 'Confirm Item Collected'}</span>
                         </button>
                       </div>
                     )}
@@ -305,7 +292,7 @@ export const RecoveryPage: React.FC = () => {
                     {record.status === 'collected' && (
                       <Link
                         to={`/recovery/${record.investigation_id}/complete`}
-                        className="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-3 rounded bg-primary text-on-primary font-label text-label-lg"
+                        className="w-full py-3 rounded-full bg-ink text-ivory text-center text-sm font-semibold"
                       >
                         View Recovery Receipt
                       </Link>

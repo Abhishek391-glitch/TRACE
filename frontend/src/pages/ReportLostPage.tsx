@@ -1,16 +1,21 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowLeft, ArrowRight, Lock, Search } from 'lucide-react';
 import { api } from '../api/client';
 import { AppShell } from '../components/AppShell';
-import { ProgressStepper } from '../components/ProgressStepper';
-import { PhotoUploader } from '../components/PhotoUploader';
+import { ObjectArtwork, type ObjectKind } from '../components/ObjectIllustrations';
+import { ObjectScanner, type ScannedAttributes } from '../components/ObjectScanner';
 import { CAMPUS_LANDMARKS, CampusMap } from '../components/CampusMap';
+import { TraceMark } from '../components/TraceMark';
 
-const LOST_STEPS = [
-  { number: 1, label: 'Item Details' },
-  { number: 2, label: 'Photos & Features' },
-  { number: 3, label: 'Location & Time' },
-  { number: 4, label: 'Review & Submit' },
+const CATEGORIES: Array<{ label: string; kind: ObjectKind }> = [
+  { label: 'Electronics & Audio', kind: 'earbuds' },
+  { label: 'Wallets & IDs', kind: 'wallet' },
+  { label: 'Keys', kind: 'keys' },
+  { label: 'Water Bottles & Accessories', kind: 'bottle' },
+  { label: 'Bags & Backpacks', kind: 'backpack' },
+  { label: 'Clothing', kind: 'jacket' },
 ];
 
 export const ReportLostPage: React.FC = () => {
@@ -21,10 +26,15 @@ export const ReportLostPage: React.FC = () => {
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
-  const [brand, setBrand] = useState('');
-  const [colour, setColour] = useState('');
-  const [distinguishing, setDistinguishing] = useState('');
+  const [attrs, setAttrs] = useState<ScannedAttributes>({
+    brand: '',
+    colour: '',
+    shape: '',
+    material: '',
+    distinguishing: '',
+  });
   const [analyzing, setAnalyzing] = useState(false);
+  const [hasResults, setHasResults] = useState(false);
 
   const [locationName, setLocationName] = useState(CAMPUS_LANDMARKS[0].name);
   const [campusZone, setCampusZone] = useState(CAMPUS_LANDMARKS[0].zone);
@@ -49,20 +59,23 @@ export const ReportLostPage: React.FC = () => {
         fd.append('image', (fileOverride || photoFile) as File);
       }
       const res = await api.analyzeDraft(fd);
-      if (!brand && res.brand && res.brand !== 'unknown') setBrand(res.brand);
-      if (!colour && res.colour && res.colour !== 'unknown') setColour(res.colour);
-      if (!distinguishing && res.distinguishing_characteristics) {
-        setDistinguishing(res.distinguishing_characteristics);
-      }
-      if (res.category && res.category !== 'unknown') setCategory(res.category);
+      setAttrs((prev) => ({
+        brand: prev.brand || (res.brand !== 'unknown' ? res.brand : ''),
+        colour: prev.colour || (res.colour !== 'unknown' ? res.colour : ''),
+        shape: prev.shape || (res.shape !== 'unknown' ? res.shape : ''),
+        material: prev.material || (res.material !== 'unknown' ? res.material : ''),
+        distinguishing: prev.distinguishing || res.distinguishing_characteristics || '',
+        aiMode: res.ai_mode,
+      }));
+      setHasResults(true);
     } catch {
-      // user can still fill manually
+      // editable manually
     } finally {
       setAnalyzing(false);
     }
   };
 
-  const handleContinueToStep2 = async () => {
+  const handleContinueStep2 = async () => {
     if (!title.trim() || !description.trim()) {
       setError('Please enter an item name and short description before continuing.');
       return;
@@ -81,9 +94,11 @@ export const ReportLostPage: React.FC = () => {
       fd.append('title', title.trim());
       fd.append('category', category);
       fd.append('description', description.trim());
-      fd.append('brand', brand.trim() || 'unknown');
-      fd.append('colour', colour.trim() || 'unknown');
-      fd.append('distinguishing_characteristics', distinguishing.trim());
+      fd.append('brand', attrs.brand.trim() || 'unknown');
+      fd.append('colour', attrs.colour.trim() || 'unknown');
+      fd.append('shape', attrs.shape.trim() || 'unknown');
+      fd.append('material', attrs.material.trim() || 'unknown');
+      fd.append('distinguishing_characteristics', attrs.distinguishing.trim());
       fd.append('location_name', locationName.trim());
       fd.append('campus_zone', campusZone);
       fd.append('latitude', String(lat));
@@ -96,7 +111,6 @@ export const ReportLostPage: React.FC = () => {
       if (photoFile) {
         fd.append('image', photoFile);
       }
-
       const res = await api.createReport(fd);
       setCreatedCase({ investigation_id: res.investigation_id, case_code: res.case_code });
       setStep(5);
@@ -109,407 +123,353 @@ export const ReportLostPage: React.FC = () => {
 
   return (
     <AppShell>
-      <main className="flex-1 max-w-4xl w-full mx-auto px-gutter-md md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl">
-        <div className="flex flex-col gap-gutter-sm">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-gutter-xs text-body-sm text-on-surface-variant">
-            <Link to="/" className="hover:text-on-surface">
-              Home
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 md:px-8 py-10 md:py-14 flex flex-col gap-8">
+        {/* Editorial Step Header */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-stone-dark pb-6">
+          <div>
+            <Link to="/" className="text-xs font-mono text-muted hover:text-ink">
+              ← Back to Home
             </Link>
-            <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-              chevron_right
-            </span>
-            <span className="text-on-surface">Report Lost Item</span>
-          </nav>
-          <h1 className="font-headline text-headline-lg text-on-surface">Report a Lost Item</h1>
-          <p className="font-body text-body-md text-on-surface-variant">
-            Follow four quick steps so our AI detective can search for matching items.
-          </p>
+            <h1 className="font-headline text-3xl sm:text-5xl font-bold tracking-tight text-ink mt-2">
+              {step === 5 ? 'Trace initiated.' : 'What are we looking for?'}
+            </h1>
+          </div>
+          {step <= 4 && (
+            <div className="flex items-baseline gap-2">
+              <span className="font-headline text-4xl sm:text-5xl font-bold text-signal">
+                0{step}
+              </span>
+              <span className="font-mono text-sm text-muted">/ 04</span>
+            </div>
+          )}
         </div>
 
-        {step <= 4 && <ProgressStepper steps={LOST_STEPS} currentStep={step} />}
-
         {error && (
-          <div className="bg-error-container border border-error rounded-md p-gutter-md text-on-error-container font-body text-body-md">
+          <div className="bg-danger-soft border border-danger rounded-md p-4 text-sm text-danger font-medium">
             {error}
           </div>
         )}
 
-        {step === 1 && (
-          <section className="bg-surface-container border border-outline rounded-lg p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
-            <div className="flex flex-col gap-gutter-xs">
-              <span className="font-mono text-mono-md text-primary">Step 1 of 4</span>
-              <h2 className="font-headline text-headline-md text-on-surface">What did you lose?</h2>
-              <p className="font-body text-body-md text-on-surface-variant">
-                Describe your item in everyday language. Photos are optional.
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-gutter-md">
-              <label className="flex flex-col gap-gutter-sm">
-                <span className="font-label text-label-md text-on-surface">Item name</span>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Black Wireless Earbuds Case"
-                  className="w-full rounded bg-surface-container-low border border-outline px-gutter-md py-3 text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-gutter-sm">
-                <span className="font-label text-label-md text-on-surface">Category</span>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full rounded bg-surface-container-low border border-outline px-gutter-md py-3 text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                >
-                  <option>Electronics &amp; Audio</option>
-                  <option>Wallets &amp; IDs</option>
-                  <option>Keys</option>
-                  <option>Bags &amp; Backpacks</option>
-                  <option>Water Bottles &amp; Accessories</option>
-                  <option>Clothing</option>
-                </select>
-              </label>
-
-              <div className="flex flex-col gap-gutter-sm">
-                <label htmlFor="lost-desc" className="font-label text-label-md text-on-surface">
-                  Description
-                </label>
-                <textarea
-                  id="lost-desc"
-                  rows={4}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe colour, brand, shape, stickers, scratches, or where you last saw it..."
-                  className="w-full rounded bg-surface-container-low border border-outline px-gutter-md py-3 text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                />
-                <span className="font-body text-body-sm text-on-surface-variant">
-                  Tip: Mention size, material, or anything attached to it.
+        <AnimatePresence mode="wait">
+          {step === 1 && (
+            <motion.section
+              key="step-1"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25 }}
+              className="flex flex-col gap-7"
+            >
+              <div>
+                <span className="font-mono text-xs uppercase tracking-wider text-muted">
+                  Step 01 · Choose Object Category
                 </span>
-              </div>
-            </div>
-
-            <div className="pt-gutter-md border-t border-outline-variant flex items-center justify-between">
-              <Link
-                to="/"
-                className="inline-flex items-center gap-gutter-xs px-gutter-md py-3 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-label text-label-lg"
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  arrow_back
-                </span>
-                <span>Cancel</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => void handleContinueToStep2()}
-                className="inline-flex items-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary text-on-primary hover:opacity-90 font-label text-label-lg"
-              >
-                <span>Continue to Photos &amp; Features</span>
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  arrow_forward
-                </span>
-              </button>
-            </div>
-          </section>
-        )}
-
-        {step === 2 && (
-          <section className="bg-surface-container border border-outline rounded-lg p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
-            <div className="flex flex-col gap-gutter-xs">
-              <span className="font-mono text-mono-md text-primary">Step 2 of 4</span>
-              <h2 className="font-headline text-headline-md text-on-surface">Photos and identifying features</h2>
-              <p className="font-body text-body-md text-on-surface-variant">
-                Adding a photo is optional for lost items, but helps us narrow down matches faster.
-              </p>
-            </div>
-
-            <PhotoUploader
-              previewUrl={photoPreview}
-              onFileSelected={(file, preview) => {
-                setPhotoFile(file);
-                setPhotoPreview(preview);
-                void runPreviewAnalysis(file);
-              }}
-            />
-
-            <div className="bg-surface-container-low border border-outline rounded-md p-gutter-md flex flex-col gap-gutter-sm">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-gutter-xs text-primary">
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    auto_awesome
-                  </span>
-                  <span className="font-label text-label-lg">
-                    {analyzing ? 'Extracting details...' : 'AI-suggested details'}
-                  </span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-3">
+                  {CATEGORIES.map((c) => {
+                    const selected = category === c.label;
+                    return (
+                      <button
+                        key={c.label}
+                        type="button"
+                        onClick={() => setCategory(c.label)}
+                        className={`p-3 rounded-lg border text-left flex flex-col items-center gap-2 transition-colors ${
+                          selected
+                            ? 'bg-paper border-signal text-ink'
+                            : 'bg-paper/60 border-stone-dark text-muted hover:border-ink hover:text-ink'
+                        }`}
+                      >
+                        <ObjectArtwork kind={c.kind} className="w-12 h-12" />
+                        <span className="text-xs font-semibold text-center leading-tight">
+                          {c.label}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <span className="font-body text-body-sm text-on-surface-variant">Editable</span>
               </div>
-              <p className="font-body text-body-sm text-on-surface-variant">
-                You can edit or correct any AI observation below. Leave blank if unknown.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md pt-gutter-xs">
-                <label className="flex flex-col gap-gutter-xs">
-                  <span className="font-label text-label-md text-on-surface">Brand</span>
+
+              <div className="bg-paper border border-stone-dark rounded-lg p-6 flex flex-col gap-5">
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-sm font-semibold text-ink">Item name</span>
                   <input
                     type="text"
-                    value={brand}
-                    onChange={(e) => setBrand(e.target.value)}
-                    placeholder="e.g., SoundCore, Hydro Flask (optional)"
-                    className="rounded bg-surface border border-outline px-gutter-md py-2 text-body-md text-on-surface"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g., Black Wireless Earbuds Case"
+                    className="rounded border border-stone-dark bg-ivory/60 px-4 py-3 text-base text-ink focus:border-signal focus:outline-none"
                   />
                 </label>
-                <label className="flex flex-col gap-gutter-xs">
-                  <span className="font-label text-label-md text-on-surface">Primary colour</span>
+
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-sm font-semibold text-ink">
+                    Describe what disappeared (photos are optional)
+                  </span>
+                  <textarea
+                    rows={4}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Colour, brand, scuffs, stickers, or where you remember last having it..."
+                    className="rounded border border-stone-dark bg-ivory/60 px-4 py-3 text-base text-ink focus:border-signal focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              <div className="flex items-center justify-between pt-2">
+                <Link to="/" className="text-sm font-semibold text-muted hover:text-ink">
+                  Cancel
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleContinueStep2()}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-ink text-ivory hover:bg-signal font-semibold text-sm transition-colors"
+                >
+                  <span>Continue to Scanner &amp; Features</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </motion.section>
+          )}
+
+          {step === 2 && (
+            <motion.section
+              key="step-2"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25 }}
+              className="flex flex-col gap-6"
+            >
+              <div>
+                <span className="font-mono text-xs uppercase tracking-wider text-muted">
+                  Step 02 · Interactive Object Scanner (Photo Optional)
+                </span>
+                <p className="text-sm text-muted mt-1">
+                  If you have a reference photo, drop it below. Otherwise, review what we extracted from your description.
+                </p>
+              </div>
+
+              <ObjectScanner
+                previewUrl={photoPreview}
+                analyzing={analyzing}
+                hasResults={hasResults}
+                attributes={attrs}
+                onChange={(patch) => setAttrs((prev) => ({ ...prev, ...patch }))}
+                onFileSelected={(file, preview) => {
+                  setPhotoFile(file);
+                  setPhotoPreview(preview);
+                  void runPreviewAnalysis(file);
+                }}
+                onManualExtract={() => void runPreviewAnalysis()}
+                optionalNote="Photo optional for lost items — even an older photo helps."
+              />
+
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep(3)}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-ink text-ivory hover:bg-signal font-semibold text-sm transition-colors"
+                >
+                  <span>Location &amp; Time</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </motion.section>
+          )}
+
+          {step === 3 && (
+            <motion.section
+              key="step-3"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25 }}
+              className="flex flex-col gap-6"
+            >
+              <div>
+                <span className="font-mono text-xs uppercase tracking-wider text-muted">
+                  Step 03 · Last Known Location &amp; Time
+                </span>
+                <p className="text-sm text-muted mt-1">
+                  Select a campus landmark or click the map to refine coordinates.
+                </p>
+              </div>
+
+              <div className="bg-paper border border-stone-dark rounded-lg p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="flex flex-col gap-1 sm:col-span-2">
+                  <span className="text-xs font-semibold text-ink-soft">Campus landmark</span>
+                  <select
+                    value={locationName}
+                    onChange={(e) => {
+                      const lm = CAMPUS_LANDMARKS.find((l) => l.name === e.target.value);
+                      setLocationName(e.target.value);
+                      if (lm) {
+                        setCampusZone(lm.zone);
+                        setLat(lm.lat);
+                        setLng(lm.lng);
+                      }
+                    }}
+                    className="rounded border border-stone-dark bg-ivory/60 px-3 py-2.5 text-sm text-ink"
+                  >
+                    {CAMPUS_LANDMARKS.map((lm) => (
+                      <option key={lm.name} value={lm.name}>
+                        {lm.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-soft">Date</span>
+                  <input
+                    type="date"
+                    value={eventDate}
+                    onChange={(e) => setEventDate(e.target.value)}
+                    className="rounded border border-stone-dark bg-ivory/60 px-3 py-2.5 text-sm text-ink"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-soft">Approximate time</span>
                   <input
                     type="text"
-                    value={colour}
-                    onChange={(e) => setColour(e.target.value)}
-                    placeholder="e.g., Matte Black"
-                    className="rounded bg-surface border border-outline px-gutter-md py-2 text-body-md text-on-surface"
+                    value={approxTime}
+                    onChange={(e) => setApproxTime(e.target.value)}
+                    className="rounded border border-stone-dark bg-ivory/60 px-3 py-2.5 text-sm text-ink"
                   />
                 </label>
               </div>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Distinguishing characteristics</span>
-                <input
-                  type="text"
-                  value={distinguishing}
-                  onChange={(e) => setDistinguishing(e.target.value)}
-                  placeholder="Scratches, stickers, dents, accessories..."
-                  className="rounded bg-surface border border-outline px-gutter-md py-2 text-body-md text-on-surface"
-                />
-              </label>
-            </div>
 
-            <div className="pt-gutter-md border-t border-outline-variant flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="inline-flex items-center gap-gutter-xs px-gutter-md py-3 rounded text-on-surface-variant hover:text-on-surface font-label text-label-lg"
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  arrow_back
-                </span>
-                <span>Back</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep(3)}
-                className="inline-flex items-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary text-on-primary font-label text-label-lg"
-              >
-                <span>Continue to Location &amp; Time</span>
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  arrow_forward
-                </span>
-              </button>
-            </div>
-          </section>
-        )}
+              <CampusMap
+                lat={lat}
+                lng={lng}
+                label={locationName}
+                interactive
+                onSelectCoordinates={(nLat, nLng) => {
+                  setLat(nLat);
+                  setLng(nLng);
+                }}
+              />
 
-        {step === 3 && (
-          <section className="bg-surface-container border border-outline rounded-lg p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
-            <div className="flex flex-col gap-gutter-xs">
-              <span className="font-mono text-mono-md text-primary">Step 3 of 4</span>
-              <h2 className="font-headline text-headline-md text-on-surface">Where and when did you last see it?</h2>
-              <p className="font-body text-body-md text-on-surface-variant">
-                Approximate locations and times help us prioritize nearby found items. Click the map to refine the pin.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-              <label className="flex flex-col gap-gutter-xs sm:col-span-2">
-                <span className="font-label text-label-md text-on-surface">Quick landmark</span>
-                <select
-                  value={locationName}
-                  onChange={(e) => {
-                    const lm = CAMPUS_LANDMARKS.find((l) => l.name === e.target.value);
-                    setLocationName(e.target.value);
-                    if (lm) {
-                      setCampusZone(lm.zone);
-                      setLat(lm.lat);
-                      setLng(lm.lng);
-                    }
-                  }}
-                  className="rounded bg-surface-container-low border border-outline px-gutter-md py-3 text-body-md text-on-surface"
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"
                 >
-                  {CAMPUS_LANDMARKS.map((lm) => (
-                    <option key={lm.name} value={lm.name}>
-                      {lm.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Campus zone</span>
-                <select
-                  value={campusZone}
-                  onChange={(e) => setCampusZone(e.target.value)}
-                  className="rounded bg-surface-container-low border border-outline px-gutter-md py-3 text-body-md text-on-surface"
+                  <ArrowLeft className="w-4 h-4" />
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep(4)}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-ink text-ivory hover:bg-signal font-semibold text-sm transition-colors"
                 >
-                  <option>Central Campus &amp; Dining</option>
-                  <option>North Academic Quad</option>
-                  <option>Library &amp; Student Union</option>
-                </select>
-              </label>
-
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Date</span>
-                <input
-                  type="date"
-                  value={eventDate}
-                  onChange={(e) => setEventDate(e.target.value)}
-                  className="rounded bg-surface-container-low border border-outline px-gutter-md py-3 text-body-md text-on-surface"
-                />
-              </label>
-
-              <label className="flex flex-col gap-gutter-xs sm:col-span-2">
-                <span className="font-label text-label-md text-on-surface">Approximate time</span>
-                <input
-                  type="text"
-                  value={approxTime}
-                  onChange={(e) => setApproxTime(e.target.value)}
-                  placeholder="e.g., Between 9:30 AM and 10:00 AM"
-                  className="rounded bg-surface-container-low border border-outline px-gutter-md py-3 text-body-md text-on-surface"
-                />
-              </label>
-            </div>
-
-            <CampusMap
-              lat={lat}
-              lng={lng}
-              label={locationName}
-              interactive
-              onSelectCoordinates={(nextLat, nextLng) => {
-                setLat(nextLat);
-                setLng(nextLng);
-              }}
-            />
-
-            <div className="pt-gutter-md border-t border-outline-variant flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="inline-flex items-center gap-gutter-xs px-gutter-md py-3 rounded text-on-surface-variant hover:text-on-surface font-label text-label-lg"
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  arrow_back
-                </span>
-                <span>Back</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep(4)}
-                className="inline-flex items-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary text-on-primary font-label text-label-lg"
-              >
-                <span>Continue to Review</span>
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  arrow_forward
-                </span>
-              </button>
-            </div>
-          </section>
-        )}
-
-        {step === 4 && (
-          <section className="bg-surface-container border border-outline rounded-lg p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
-            <div className="flex flex-col gap-gutter-xs">
-              <span className="font-mono text-mono-md text-primary">Step 4 of 4</span>
-              <h2 className="font-headline text-headline-md text-on-surface">Review and submit your report</h2>
-              <p className="font-body text-body-md text-on-surface-variant">
-                Confirm these details before we start searching for matches.
-              </p>
-            </div>
-
-            <div className="bg-surface-container-low border border-outline rounded-md p-gutter-md grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-              <div>
-                <span className="font-label text-label-md text-on-surface-variant">Item</span>
-                <p className="font-title text-title-md text-on-surface">{title}</p>
-                <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                  {[brand, colour, distinguishing].filter(Boolean).join(' · ') || category}
-                </p>
+                  <span>Review &amp; Submit</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
               </div>
-              <div>
-                <span className="font-label text-label-md text-on-surface-variant">Last seen</span>
-                <p className="font-title text-title-md text-on-surface">
-                  {locationName} · {eventDate} ({approxTime})
-                </p>
-              </div>
-            </div>
+            </motion.section>
+          )}
 
-            <details className="bg-surface-container-low border border-outline rounded-md p-gutter-md" open>
-              <summary className="font-label text-label-lg text-on-surface cursor-pointer flex items-center justify-between">
-                <span>Private ownership details (optional)</span>
-                <span className="material-symbols-outlined text-on-surface-variant" aria-hidden="true">
-                  expand_more
-                </span>
-              </summary>
-              <div className="pt-gutter-md flex flex-col gap-gutter-sm">
-                <p className="font-body text-body-sm text-on-surface-variant">
-                  These details are kept private and help us verify ownership. Never enter passwords or PINs.
+          {step === 4 && (
+            <motion.section
+              key="step-4"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25 }}
+              className="flex flex-col gap-6"
+            >
+              <div className="bg-paper border border-stone-dark rounded-lg p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div>
+                  <span className="font-mono text-xs text-muted">Missing Item</span>
+                  <h2 className="font-headline text-2xl font-bold text-ink mt-1">{title}</h2>
+                  <p className="text-sm text-muted mt-1">
+                    {[attrs.brand, attrs.colour, attrs.distinguishing].filter(Boolean).join(' · ') || category}
+                  </p>
+                </div>
+                <div>
+                  <span className="font-mono text-xs text-muted">Last Seen</span>
+                  <p className="font-semibold text-ink mt-1">{locationName}</p>
+                  <p className="font-mono text-xs text-muted mt-1">
+                    {eventDate} · {approxTime}
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-paper border border-stone-dark rounded-lg p-6 flex flex-col gap-3">
+                <div className="flex items-center gap-2 text-ink font-semibold text-sm">
+                  <Lock className="w-4 h-4 text-signal" />
+                  <span>Private Ownership Evidence (Optional)</span>
+                </div>
+                <p className="text-xs text-muted">
+                  Stored securely in your private vault and never shown publicly. Never enter passwords or device PINs.
                 </p>
                 <input
                   type="text"
                   value={privateEvidence}
                   onChange={(e) => setPrivateEvidence(e.target.value)}
-                  placeholder="e.g., Inside hinge mark, missing left earbud, engraved initials..."
-                  className="w-full rounded bg-surface border border-outline px-gutter-md py-2 text-body-md text-on-surface"
+                  placeholder="e.g., Only the right earbud was inside; tiny mark inside hinge..."
+                  className="rounded border border-stone-dark bg-ivory/60 px-3 py-2.5 text-sm text-ink"
                 />
               </div>
-            </details>
 
-            <div className="pt-gutter-md border-t border-outline-variant flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setStep(3)}
-                className="inline-flex items-center gap-gutter-xs px-gutter-md py-3 rounded text-on-surface-variant hover:text-on-surface font-label text-label-lg"
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  arrow_back
-                </span>
-                <span>Back</span>
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void handleSubmit()}
-                className="inline-flex items-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary text-on-primary font-label text-label-lg disabled:opacity-60"
-              >
-                <span>{submitting ? 'Starting Investigation...' : 'Start Investigation'}</span>
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  search
-                </span>
-              </button>
-            </div>
-          </section>
-        )}
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(3)}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Back
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleSubmit()}
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-signal text-paper font-semibold text-sm hover:opacity-90 disabled:opacity-60"
+                >
+                  <Search className="w-4 h-4" />
+                  <span>{submitting ? 'Launching Investigation...' : 'Start Investigation'}</span>
+                </button>
+              </div>
+            </motion.section>
+          )}
 
-        {step === 5 && createdCase && (
-          <section className="bg-surface-container border border-primary rounded-lg p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
-            <div className="w-14 h-14 rounded-full bg-primary-container text-primary flex items-center justify-center">
-              <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
-                check_circle
-              </span>
-            </div>
-            <h2 className="font-headline text-headline-md text-on-surface">
-              Your report has been submitted. TRACE is now searching for matches.
-            </h2>
-            <p className="font-body text-body-md text-on-surface-variant max-w-md">
-              Case <span className="font-mono text-mono-md text-on-surface">{createdCase.case_code}</span> is active.
-              You will be notified as soon as we find potential matches.
-            </p>
-            <Link
-              to={`/cases/${createdCase.investigation_id}`}
-              className="inline-flex items-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary text-on-primary font-label text-label-lg"
+          {step === 5 && createdCase && (
+            <motion.section
+              key="step-5"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.35 }}
+              className="bg-paper border border-ink/15 rounded-xl p-10 flex flex-col items-center text-center gap-5"
             >
-              <span>View Investigation</span>
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                arrow_forward
-              </span>
-            </Link>
-          </section>
-        )}
+              <TraceMark size={64} animate color="#111111" accentColor="#FF5126" />
+              <span className="font-mono text-xs text-signal">{createdCase.case_code}</span>
+              <h2 className="font-headline text-3xl font-bold text-ink">
+                Your investigation is active.
+              </h2>
+              <p className="text-base text-muted max-w-md">
+                TRACE has analyzed your report, built Item DNA, and compared it against discovered items.
+              </p>
+              <Link
+                to={`/cases/${createdCase.investigation_id}`}
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-ink text-ivory hover:bg-signal font-semibold text-sm transition-colors"
+              >
+                <span>Open Living Investigation</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </motion.section>
+          )}
+        </AnimatePresence>
       </main>
     </AppShell>
   );

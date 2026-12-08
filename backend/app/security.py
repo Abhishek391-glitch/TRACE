@@ -51,6 +51,27 @@ def decode_access_token(token: str) -> dict[str, Any]:
     return jwt.decode(token, settings.auth_secret, algorithms=["HS256"])
 
 
+def create_signed_file_token(image_id: str, owner_user_id: str, ttl_seconds: int = 900) -> str:
+    """Short-lived HMAC token allowing an authorized owner to render their private photo in <img> tags."""
+    exp = int((datetime.now(timezone.utc) + timedelta(seconds=ttl_seconds)).timestamp())
+    msg = f"{image_id}:{owner_user_id}:{exp}".encode("utf-8")
+    sig = hmac.new(settings.auth_secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+    return f"{exp}.{sig}"
+
+
+def verify_signed_file_token(image_id: str, owner_user_id: str, token: str) -> bool:
+    try:
+        exp_str, sig = token.split(".", 1)
+        exp = int(exp_str)
+        if datetime.now(timezone.utc).timestamp() > exp:
+            return False
+        msg = f"{image_id}:{owner_user_id}:{exp}".encode("utf-8")
+        expected = hmac.new(settings.auth_secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+        return hmac.compare_digest(sig, expected)
+    except Exception:
+        return False
+
+
 def generate_recovery_code() -> str:
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     suffix = "".join(secrets.choice(alphabet) for _ in range(6))

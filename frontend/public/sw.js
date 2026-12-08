@@ -4,7 +4,6 @@ const SHELL_ASSETS = [
   '/index.html',
   '/manifest.webmanifest',
   '/icons/trace-icon.svg',
-  '/assets/smart-match-trail.png',
   '/assets/campus-map-preview.png',
 ];
 

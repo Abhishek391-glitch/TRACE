@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Cloud Storage for Firebase Security Rules
+// All raw uploaded item photographs and private ownership evidence are locked down;
+// authorized downloads happen via short-lived v4 signed URLs or authenticated backend streaming.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /public/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    match /private/{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

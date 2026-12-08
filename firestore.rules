@@ -1,0 +1,598 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following Cloud Firestore
+// data structures for the TRACE Lost & Found application:
+//
+// Collection: profiles
+// Document ID: {userId} (matches Firebase Auth request.auth.uid)
+// Fields:
+//   - id: string (optional, immutable, must match {userId} if present)
+//   - email: string (required, immutable, valid email, 3..254 chars)
+//   - full_name: string (required, 1..120 chars)
+//   - initials: string (required, 1..8 chars)
+//   - role: string (required, enum: ['user', 'staff', 'admin'], non-escalatable by user)
+//   - campus_staff_opted_in: bool (required)
+//   - created_at: timestamp (required, immutable, recent on create)
+//
+// Collection: reports
+// Document ID: {reportId}
+// Fields:
+//   - id: string (optional, immutable, must match {reportId} if present)
+//   - case_code: string (required, immutable, 3..32 chars, pattern ^[A-Z]{2,6}-[A-Z0-9]{3,16}$)
+//   - user_id: string (required, immutable, must match request.auth.uid on create)
+//   - report_type: string (required, immutable, enum: ['lost', 'found'])
+//   - title: string (required, 1..180 chars)
+//   - category: string (required, 1..80 chars)
+//   - description: string (required, 1..1500 chars)
+//   - location_name: string (required, 1..160 chars)
+//   - campus_zone: string (required, 1..120 chars)
+//   - latitude: number or null (optional, -90.0..90.0)
+//   - longitude: number or null (optional, -180.0..180.0)
+//   - event_time: timestamp (required, not in the future beyond 5m skew)
+//   - approximate_time_label: string or null (optional, 0..80 chars)
+//   - status: string (required, immutable on client update, 'searching' on create, enum: ['searching', 'action_required', 'verification', 'ready_for_recovery', 'recovered'])
+//   - staff_assistance_requested: bool (required)
+//   - is_demo: bool (required, immutable, false on client create unless staff)
+//   - created_at: timestamp (required, immutable, recent on create)
+//
+// Collection: report_images (backend-managed writes)
+// Document ID: {imageId}
+// Fields:
+//   - id: string (optional)
+//   - report_id: string (required, references reports/{reportId})
+//   - storage_path: string (required)
+//   - is_public_safe: bool (required)
+//   - mime_type: string (required)
+//   - created_at: timestamp or ISO string (required)
+//
+// Collection: item_attributes (backend-managed writes)
+// Document ID: {attrId}
+// Fields:
+//   - id: string (optional)
+//   - report_id: string (required, references reports/{reportId})
+//   - attribute_name: string (required)
+//   - value: string (required)
+//   - evidence_source: string (required)
+//   - reliability: number (required, 0..1)
+//   - confirmed_by_user: bool (required)
+//   - visibility: string (required, enum: ['public', 'private'])
+//   - updated_at: timestamp or ISO string (required)
+//
+// Collection: item_embeddings (backend-only)
+// Document ID: {embId}
+// Fields: id, report_id, modality, model_name, embedding, created_at
+//
+// Collection: private_evidence (backend-managed writes; owner-only read)
+// Document ID: {evId}
+// Fields:
+//   - id: string (optional)
+//   - report_id: string (required)
+//   - owner_user_id: string (required, must match request.auth.uid for read)
+//   - evidence_type: string (required)
+//   - prompt_label: string or null (optional)
+//   - secret_value: string (required)
+//   - attachment_path: string or null (optional)
+//   - created_at: timestamp or ISO string (required)
+//
+// Collection: investigations (backend-managed writes)
+// Document ID: {invId}
+// Fields:
+//   - id: string (optional)
+//   - case_code: string (required)
+//   - primary_report_id: string (required)
+//   - owner_user_id: string (required)
+//   - status: string (required)
+//   - summary_message: string (required)
+//   - progress_step: number (required, 1..4)
+//   - progress_subtitle: string (required)
+//   - questions_asked: number (required)
+//   - max_questions: number (required)
+//   - is_demo: bool (required)
+//   - created_at: timestamp or ISO string (required)
+//   - updated_at: timestamp or ISO string (required)
+//
+// Collection: investigation_jobs (backend-only)
+// Document ID: {jobId}
+// Fields: id, investigation_id, trigger_event, idempotency_key, state, attempts, last_error, created_at, updated_at
+//
+// Collection: candidate_matches (backend-managed writes)
+// Document ID: {matchId}
+// Fields:
+//   - investigation_id: string (required, references investigations/{invId})
+//   - candidate_report_id: string (required)
+//   - overall_score, visual_score, semantic_score, attribute_score, location_score, timestamp_score, posterior_weight
+//   - status_label, supporting_evidence, conflicting_evidence, missing_information, assessment, recommended_next_action, updated_at
+//
+// Collection: evidence_relationships (backend-managed writes)
+// Document ID: {edgeId}
+// Fields: id, investigation_id (required), source_node, target_node, relation, label, created_at
+//
+// Collection: agent_events (backend-managed writes)
+// Document ID: {eventId}
+// Fields: id, investigation_id (required), agent_name, action, summary, details, created_at
+//
+// Collection: clue_questions (backend-managed writes)
+// Document ID: {qId}
+// Fields: id, investigation_id (required), attribute_key, question_text, why_asking, information_gain, entropy_before, expected_entropy_after, answered, created_at
+//
+// Collection: clue_responses (backend-managed writes)
+// Document ID: {rId}
+// Fields: id, question_id, investigation_id, user_id (required), answer_text, dont_remember, attachment_path, extracted_evidence, created_at
+//
+// Collection: claims (backend-managed writes)
+// Document ID: {claimId}
+// Fields: id, investigation_id, candidate_report_id, claimant_user_id (required), finder_user_id (required), status, attempts_used, max_attempts, outcome_message, created_at, updated_at
+//
+// Collection: verification_attempts (backend-only; never exposed directly to clients)
+// Document ID: {attemptId}
+// Fields: id, claim_id, question_id, claimant_answer, attachment_path, evaluation_score, contradiction_detected, evaluator_notes, created_at
+//
+// Collection: notifications
+// Document ID: {notifId}
+// Fields:
+//   - id: string (optional, immutable, must match {notifId} if present)
+//   - user_id: string (required, immutable, must match request.auth.uid)
+//   - category: string (required, immutable, enum: ['action_required', 'update'])
+//   - title: string (required, immutable, 1..200 chars)
+//   - message: string (required, immutable, 1..1000 chars)
+//   - case_code: string or null (optional, immutable, 0..32 chars)
+//   - investigation_id: string or null (optional, immutable, 0..128 chars)
+//   - action_label: string or null (optional, immutable, 0..80 chars)
+//   - action_route: string or null (optional, immutable, 0..200 chars)
+//   - is_read: bool (required, only field updatable by recipient)
+//   - created_at: timestamp or ISO string (required, immutable)
+//
+// Collection: handovers (backend-only; protects code_hash and encrypted_code)
+// Document ID: {handoverId}
+// Fields: id, claim_id, investigation_id, code_hash, encrypted_code, status, handover_location_name, handover_address, handover_instructions, handover_lat, handover_lng, attempts_used, max_attempts, expires_at, collected_at, created_at
+//
+// Collection: audit_logs (backend-only)
+// Document ID: {logId}
+// Fields: id, actor_user_id, action, resource_type, resource_id, metadata, created_at
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if user owns the resource (for user-owned documents keyed by userId)
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if user is owner based on document's uid field
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    // Verify UID hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Check admin privilege strictly from trusted Firebase Auth custom claims
+    function isAdmin() {
+      return isAuthenticated() &&
+        'role' in request.auth.token &&
+        request.auth.token.role == 'admin';
+    }
+
+    // Check campus staff privilege from trusted Auth custom claims or
+    // non-self-escalatable server-managed role on the user's profile
+    function isStaff() {
+      return isAuthenticated() && (
+        ('role' in request.auth.token && request.auth.token.role in ['staff', 'admin']) ||
+        (exists(/databases/$(database)/documents/profiles/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role in ['staff', 'admin'])
+      );
+    }
+
+    // Check if the authenticated user owns the referenced report
+    function isReportOwner(reportId) {
+      return isAuthenticated() &&
+        reportId is string &&
+        exists(/databases/$(database)/documents/reports/$(reportId)) &&
+        get(/databases/$(database)/documents/reports/$(reportId)).data.user_id == request.auth.uid;
+    }
+
+    // Check if the authenticated user owns the referenced investigation
+    function isInvestigationOwner(investigationId) {
+      return isAuthenticated() &&
+        investigationId is string &&
+        exists(/databases/$(database)/documents/investigations/$(investigationId)) &&
+        get(/databases/$(database)/documents/investigations/$(investigationId)).data.owner_user_id == request.auth.uid;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate optional string (if present, must be string and within length)
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate optional/nullable string (omitted, null, or bounded string)
+    function isValidNullableString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate optional/nullable number within inclusive bounds
+    function isValidNullableNumber(field, minVal, maxVal) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        (request.resource.data[field] is number &&
+         request.resource.data[field] >= minVal &&
+         request.resource.data[field] <= maxVal);
+    }
+
+    // Validate URL format (must start with https:// or http://)
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 3 &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate ISO 8601 date string format (YYYY-MM-DDTHH:MM:SS)
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() <= 64 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // Validate that a string path is correctly scoped to the user's ID
+    function isScopedPath(path) {
+      return path is string &&
+        path.size() <= 512 &&
+        path.matches("^users/" + request.auth.uid + "/.*");
+    }
+
+    // Validate that a value is positive
+    function isPositive(field) {
+      return request.resource.data[field] is number && request.resource.data[field] > 0;
+    }
+
+    // Validate that a list is a list and enforces size limits
+    function isValidList(list, maxSize) {
+      return list is list && list.size() <= maxSize;
+    }
+
+    // Validate that a map contains only allowed keys
+    function isValidMap(mapData, allowedKeys) {
+      return mapData is map && mapData.keys().hasOnly(allowedKeys);
+    }
+
+    // Validate that a timestamp is recent (within the last 5 minutes)
+    function isRecent(time) {
+      return time is timestamp &&
+        time > request.time - duration.value(5, 'm') &&
+        time <= request.time;
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidProfile(data, userId) {
+      return hasOnlyAllowedFields([
+          'id', 'email', 'full_name', 'initials', 'role',
+          'campus_staff_opted_in', 'created_at'
+        ]) &&
+        hasRequiredFields([
+          'email', 'full_name', 'initials', 'role',
+          'campus_staff_opted_in', 'created_at'
+        ]) &&
+        (!('id' in data) || (data.id is string && data.id == userId)) &&
+        isValidEmail(data.email) &&
+        validStringLength('full_name', 1, 120) &&
+        validStringLength('initials', 1, 8) &&
+        data.role is string &&
+        data.role in ['user', 'staff', 'admin'] &&
+        data.campus_staff_opted_in is bool &&
+        (data.created_at is timestamp || isValidDateString(data.created_at));
+    }
+
+    function isValidReport(data, reportId) {
+      return hasOnlyAllowedFields([
+          'id', 'case_code', 'user_id', 'report_type', 'title', 'category',
+          'description', 'location_name', 'campus_zone', 'latitude', 'longitude',
+          'event_time', 'approximate_time_label', 'status',
+          'staff_assistance_requested', 'is_demo', 'created_at'
+        ]) &&
+        hasRequiredFields([
+          'case_code', 'user_id', 'report_type', 'title', 'category',
+          'description', 'location_name', 'campus_zone', 'event_time',
+          'status', 'staff_assistance_requested', 'is_demo', 'created_at'
+        ]) &&
+        (!('id' in data) || (data.id is string && data.id == reportId)) &&
+        validStringLength('case_code', 3, 32) &&
+        data.case_code.matches("^[A-Z]{2,6}-[A-Z0-9]{3,16}$") &&
+        validStringLength('user_id', 1, 128) &&
+        data.report_type is string &&
+        data.report_type in ['lost', 'found'] &&
+        validStringLength('title', 1, 180) &&
+        validStringLength('category', 1, 80) &&
+        validStringLength('description', 1, 1500) &&
+        validStringLength('location_name', 1, 160) &&
+        validStringLength('campus_zone', 1, 120) &&
+        isValidNullableNumber('latitude', -90.0, 90.0) &&
+        isValidNullableNumber('longitude', -180.0, 180.0) &&
+        data.event_time is timestamp &&
+        data.event_time <= request.time + duration.value(5, 'm') &&
+        isValidNullableString('approximate_time_label', 0, 80) &&
+        data.status is string &&
+        data.status in [
+          'searching', 'action_required', 'verification',
+          'ready_for_recovery', 'recovered'
+        ] &&
+        data.staff_assistance_requested is bool &&
+        data.is_demo is bool &&
+        data.created_at is timestamp;
+    }
+
+    function isValidNotification(data, notifId) {
+      return hasOnlyAllowedFields([
+          'id', 'user_id', 'category', 'title', 'message', 'case_code',
+          'investigation_id', 'action_label', 'action_route', 'is_read', 'created_at'
+        ]) &&
+        hasRequiredFields([
+          'user_id', 'category', 'title', 'message', 'is_read', 'created_at'
+        ]) &&
+        (!('id' in data) || (data.id is string && data.id == notifId)) &&
+        validStringLength('user_id', 1, 128) &&
+        data.category is string &&
+        data.category in ['action_required', 'update'] &&
+        validStringLength('title', 1, 200) &&
+        validStringLength('message', 1, 1000) &&
+        isValidNullableString('case_code', 0, 32) &&
+        isValidNullableString('investigation_id', 0, 128) &&
+        isValidNullableString('action_label', 0, 80) &&
+        isValidNullableString('action_route', 0, 200) &&
+        data.is_read is bool &&
+        (data.created_at is timestamp || isValidDateString(data.created_at));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Default deny at root for any unspecified paths or nested subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 1. Profiles: strictly owner-only read (protects PII like email);
+    // owner create/update validated and role self-escalation blocked.
+    match /profiles/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isAuthenticated() &&
+        isValidProfile(request.resource.data, userId) &&
+        request.resource.data.created_at is timestamp &&
+        isRecent(request.resource.data.created_at) &&
+        (
+          (isOwner(userId) && request.resource.data.role == 'user') ||
+          isAdmin()
+        );
+      allow update: if isAuthenticated() &&
+        isValidProfile(request.resource.data, userId) &&
+        areImmutableFieldsUnchanged(['id', 'email', 'created_at']) &&
+        (
+          (isOwner(userId) && request.resource.data.role == resource.data.role) ||
+          isAdmin()
+        );
+      allow delete: if false;
+    }
+
+    // 2. Reports: authenticated read of non-sensitive report summary;
+    // owner create/update with user_id == request.auth.uid and strict validation.
+    match /reports/{reportId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        isValidReport(request.resource.data, reportId) &&
+        request.resource.data.user_id == request.auth.uid &&
+        request.resource.data.status == 'searching' &&
+        (request.resource.data.is_demo == false || isStaff()) &&
+        isRecent(request.resource.data.created_at);
+      allow update: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid &&
+        isValidReport(request.resource.data, reportId) &&
+        areImmutableFieldsUnchanged([
+          'id', 'case_code', 'user_id', 'report_type',
+          'status', 'is_demo', 'created_at'
+        ]);
+      allow delete: if false;
+    }
+
+    // 3. Report Images: readable only if is_public_safe == true, report owner, or staff;
+    // writes are backend-only.
+    match /report_images/{imageId} {
+      allow read: if isAuthenticated() && (
+        resource.data.is_public_safe == true ||
+        isReportOwner(resource.data.report_id) ||
+        isStaff()
+      );
+      allow write: if false;
+    }
+
+    // 4. Item Attributes (Digital Item DNA): readable if visibility == 'public'
+    // or by the parent report owner; writes are backend-only.
+    match /item_attributes/{attrId} {
+      allow read: if isAuthenticated() && (
+        resource.data.visibility == 'public' ||
+        isReportOwner(resource.data.report_id)
+      );
+      allow write: if false;
+    }
+
+    // 5. Item Embeddings: strictly backend-only.
+    match /item_embeddings/{embId} {
+      allow read, write: if false;
+    }
+
+    // 6. Private Evidence Vault: strictly owner_user_id read-only; writes backend-only.
+    match /private_evidence/{evId} {
+      allow read: if isAuthenticated() &&
+        resource.data.owner_user_id == request.auth.uid;
+      allow write: if false;
+    }
+
+    // 7. Investigations: readable only by owner_user_id or staff; writes backend-only.
+    match /investigations/{invId} {
+      allow read: if isAuthenticated() && (
+        resource.data.owner_user_id == request.auth.uid ||
+        isStaff()
+      );
+      allow write: if false;
+    }
+
+    // 8. Investigation Jobs: strictly backend-only.
+    match /investigation_jobs/{jobId} {
+      allow read, write: if false;
+    }
+
+    // 9. Candidate Matches: readable only by investigation owner or staff;
+    // writes backend-only.
+    match /candidate_matches/{matchId} {
+      allow read: if isAuthenticated() && (
+        isInvestigationOwner(resource.data.investigation_id) ||
+        isStaff()
+      );
+      allow write: if false;
+    }
+
+    // 10. Evidence Relationships: readable only by investigation owner or staff;
+    // writes backend-only.
+    match /evidence_relationships/{edgeId} {
+      allow read: if isAuthenticated() && (
+        isInvestigationOwner(resource.data.investigation_id) ||
+        isStaff()
+      );
+      allow write: if false;
+    }
+
+    // 11. Agent Events: readable only by investigation owner or staff;
+    // writes backend-only.
+    match /agent_events/{eventId} {
+      allow read: if isAuthenticated() && (
+        isInvestigationOwner(resource.data.investigation_id) ||
+        isStaff()
+      );
+      allow write: if false;
+    }
+
+    // 12. Clue Questions: readable only by investigation owner or staff;
+    // writes backend-only.
+    match /clue_questions/{qId} {
+      allow read: if isAuthenticated() && (
+        isInvestigationOwner(resource.data.investigation_id) ||
+        isStaff()
+      );
+      allow write: if false;
+    }
+
+    // 13. Clue Responses: readable only by user_id == request.auth.uid or staff;
+    // writes backend-only.
+    match /clue_responses/{rId} {
+      allow read: if isAuthenticated() && (
+        resource.data.user_id == request.auth.uid ||
+        isStaff()
+      );
+      allow write: if false;
+    }
+
+    // 14. Claims: readable only by claimant_user_id, finder_user_id, or staff;
+    // writes backend-only.
+    match /claims/{claimId} {
+      allow read: if isAuthenticated() && (
+        resource.data.claimant_user_id == request.auth.uid ||
+        resource.data.finder_user_id == request.auth.uid ||
+        isStaff()
+      );
+      allow write: if false;
+    }
+
+    // 15. Verification Attempts: deny all direct client reads/writes to prevent
+    // cross-party leakage; accessed exclusively via backend endpoints.
+    match /verification_attempts/{attemptId} {
+      allow read, write: if false;
+    }
+
+    // 16. Notifications: recipient read-only + update is_read only;
+    // create and delete are backend-only.
+    match /notifications/{notifId} {
+      allow read: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid;
+      allow create: if false;
+      allow update: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['is_read']) &&
+        request.resource.data.is_read is bool &&
+        isValidNotification(request.resource.data, notifId);
+      allow delete: if false;
+    }
+
+    // 17. Handovers: strictly backend-only so code_hash and encrypted_code are
+    // never exposed to clients.
+    match /handovers/{handoverId} {
+      allow read, write: if false;
+    }
+
+    // 18. Audit Logs: strictly backend-only.
+    match /audit_logs/{logId} {
+      allow read, write: if false;
+    }
+  }
+}

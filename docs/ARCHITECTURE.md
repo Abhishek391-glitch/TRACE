@@ -9,13 +9,14 @@ React + Vite + TypeScript PWA (Obsidian Intelligence UI)
   └── Service Worker (caches static shell only; NEVER caches /api/ or private data)
           │
           ▼ HTTP / JSON + Multipart FormData (/api/*)
-FastAPI Backend (Python 3.14)
-  ├── Security & Auth Layer (scrypt passwords, HS256 JWT, prompt-injection sanitization, CSPRNG recovery codes)
-  ├── Multimodal AI Service (google-genai: gemini-3.8-flash, gemini-embedding-001, gemini-embedding-2 + local fallback)
+FastAPI Backend (Python 3.14 local / 3.12 Cloud Run)
+  ├── Security & Auth Layer (Firebase Admin ID token verification, CSPRNG recovery codes, prompt-injection sanitization, local demo JWT)
+  ├── Google Secret Manager (Optional secret resolution for TRACE_GEMINI_API_KEY, TRACE_AUTH_SECRET, TRACE_FIREBASE_SA_JSON)
+  ├── Multimodal AI Service (google-genai: gemini-3.8-flash + gemini-3.5-flash-lite fallback, gemini-embedding-001, gemini-embedding-2)
   ├── Matching Engine (30% visual / 25% semantic / 25% Item DNA / 12% Haversine location / 8% timestamp)
   ├── Information-Gain Deduction Engine (NumPy Shannon entropy H(C) & IG(Q) with H_0 no-match hypothesis)
   ├── Persisted Orchestrator State Machine (bounded jobs, idempotency keys, permitted action transitions)
-  └── Dual Persistence Layer (SQLite zero-blocker local store + Supabase PostgreSQL/pgvector/RLS/Storage schema)
+  └── Persistence & Storage Abstraction (`TraceStore`: Cloud Firestore + Firebase Storage in production; explicit SQLite + local disk opt-in for offline dev)
 ```
 
 ---

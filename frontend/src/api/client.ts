@@ -57,7 +57,9 @@ export const api = {
     request<{
       status: string;
       ai_mode: 'gemini_live' | 'limited_local';
-      storage_mode: 'supabase' | 'local';
+      persistence_backend: 'firestore' | 'sqlite';
+      storage_backend: 'firebase' | 'local';
+      firebase_auth_enabled: boolean;
       demo_seeded: boolean;
     }>('/health'),
 

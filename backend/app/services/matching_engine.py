@@ -303,6 +303,7 @@ def score_candidate(
     return (
         EvidenceBreakdownOut(
             overall_score=overall_score,
+            raw_score=round(max(0.0, min(1.0, raw_score)), 4),
             visual_score=round(visual_score, 4) if visual_score is not None else None,
             semantic_score=round(semantic_score, 4) if semantic_score is not None else None,
             attribute_score=attr_score,

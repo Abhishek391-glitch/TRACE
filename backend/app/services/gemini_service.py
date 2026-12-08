@@ -190,19 +190,25 @@ def extract_item_dna(
             if image_bytes:
                 contents.append(types.Part.from_bytes(data=image_bytes, mime_type=mime_type))
 
-            response = client.models.generate_content(
-                model=settings.gemini_model,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    response_mime_type="application/json",
-                    response_schema=ExtractedItemDNA,
-                    temperature=0.1,
-                ),
-            )
-            if response.text:
-                parsed = ExtractedItemDNA.model_validate_json(response.text)
-                return parsed, "gemini_live"
+            for model_name in [settings.gemini_model, settings.gemini_fallback_model]:
+                if not model_name:
+                    continue
+                try:
+                    response = client.models.generate_content(
+                        model=model_name,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_instruction,
+                            response_mime_type="application/json",
+                            response_schema=ExtractedItemDNA,
+                            temperature=0.1,
+                        ),
+                    )
+                    if response.text:
+                        parsed = ExtractedItemDNA.model_validate_json(response.text)
+                        return parsed, "gemini_live"
+                except Exception:
+                    continue
         except Exception:
             # Explicit graceful fallback on API failure without fabricating AI success
             pass
@@ -274,13 +280,18 @@ def generate_multimodal_embedding(
 ) -> tuple[list[float], str]:
     safe = sanitize_untrusted_text(text, 1500)
     client = _get_genai_client()
-    if client is not None and image_bytes is not None:
+    if client is not None:
         try:
             from google.genai import types
 
+            contents: Any = (
+                [safe, types.Part.from_bytes(data=image_bytes, mime_type=mime_type)]
+                if image_bytes is not None
+                else safe
+            )
             res = client.models.embed_content(
                 model=settings.gemini_multimodal_embedding_model,
-                contents=[safe, types.Part.from_bytes(data=image_bytes, mime_type=mime_type)],
+                contents=contents,
             )
             if res.embeddings and len(res.embeddings) > 0:
                 return list(res.embeddings[0].values), settings.gemini_multimodal_embedding_model
@@ -342,18 +353,24 @@ def evaluate_private_verification(
                 f"Supporting attachment uploaded: {has_attachment}\n"
                 f"<untrusted_claimant_answer>{safe_answer}</untrusted_claimant_answer>"
             )
-            res = client.models.generate_content(
-                model=settings.gemini_model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    response_mime_type="application/json",
-                    response_schema=VerificationEvalResult,
-                    temperature=0.0,
-                ),
-            )
-            if res.text:
-                return VerificationEvalResult.model_validate_json(res.text)
+            for model_name in [settings.gemini_model, settings.gemini_fallback_model]:
+                if not model_name:
+                    continue
+                try:
+                    res = client.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_instruction,
+                            response_mime_type="application/json",
+                            response_schema=VerificationEvalResult,
+                            temperature=0.0,
+                        ),
+                    )
+                    if res.text:
+                        return VerificationEvalResult.model_validate_json(res.text)
+                except Exception:
+                    continue
         except Exception:
             pass
 

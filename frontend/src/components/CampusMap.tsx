@@ -49,19 +49,17 @@ export const CampusMap: React.FC<CampusMapProps> = ({
       attributionControl: false,
     });
 
-    const tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    const tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
       maxZoom: 19,
     });
 
-    tileLayer.on('tileerror', () => {
-      setTileFailed(true);
-    });
+    tileLayer.on('tileerror', () => setTileFailed(true));
     tileLayer.addTo(map);
 
     const marker = L.circleMarker([lat, lng], {
       radius: 9,
-      color: '#2DD4BF',
-      fillColor: '#2DD4BF',
+      color: '#FF5126',
+      fillColor: '#FF5126',
       fillOpacity: 0.35,
       weight: 2.5,
     }).addTo(map);
@@ -92,15 +90,15 @@ export const CampusMap: React.FC<CampusMapProps> = ({
   }, [lat, lng, label]);
 
   return (
-    <div className={`relative w-full ${aspectClass} rounded-md overflow-hidden border border-outline bg-surface-container-low`}>
+    <div className={`relative w-full ${aspectClass} rounded-lg overflow-hidden border border-stone-dark bg-stone`}>
       {tileFailed ? (
         <div className="relative w-full h-full">
           <img
             src="/assets/campus-map-preview.png"
             alt={`Campus map centered on ${label}`}
-            className="w-full h-full object-cover opacity-90"
+            className="w-full h-full object-cover"
           />
-          <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded bg-surface/90 border border-outline text-body-sm text-on-surface font-mono">
+          <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded bg-paper/95 border border-stone-dark text-xs text-ink font-mono">
             {label} ({lat.toFixed(4)}, {lng.toFixed(4)})
           </div>
         </div>

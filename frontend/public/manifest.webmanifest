@@ -4,8 +4,8 @@
   "description": "Autonomous AI-powered Lost & Found detective. Report it. Let AI investigate. Verify it. Get it back.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0A1019",
-  "theme_color": "#0A1019",
+  "background_color": "#F5F3ED",
+  "theme_color": "#F5F3ED",
   "orientation": "portrait-primary",
   "icons": [
     {

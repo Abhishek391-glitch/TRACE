@@ -101,6 +101,7 @@ class ReportSummaryOut(BaseModel):
 
 class EvidenceBreakdownOut(BaseModel):
     overall_score: float
+    raw_score: float | None = None
     visual_score: float | None = None
     semantic_score: float | None = None
     attribute_score: float | None = None

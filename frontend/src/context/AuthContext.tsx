@@ -1,5 +1,10 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { api } from '../api/client';
+import {
+  firebaseSignOut,
+  isFirebaseConfigured,
+  subscribeFirebaseIdToken,
+} from '../lib/firebase';
 import type { UserProfile } from '../types/trace';
 
 interface AuthContextValue {
@@ -73,6 +78,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [refreshUser]);
 
   useEffect(() => {
+    if (!isFirebaseConfigured) return;
+    return subscribeFirebaseIdToken(async (token) => {
+      if (token) {
+        localStorage.setItem('trace_auth_token', token);
+        try {
+          const me = await api.getMe();
+          setUser(me);
+        } catch {
+          // ignore if backend cannot verify yet
+        }
+      }
+    });
+  }, []);
+
+  useEffect(() => {
     const interval = window.setInterval(() => {
       void refreshNotifications();
     }, 15000);
@@ -80,6 +100,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [refreshNotifications]);
 
   const loginDemo = async (persona: 'owner' | 'finder' | 'staff' = 'owner') => {
+    if (isFirebaseConfigured) {
+      await firebaseSignOut();
+    }
     const res = await api.demoLogin(persona);
     localStorage.setItem('trace_auth_token', res.token);
     setUser(res.user);
@@ -87,6 +110,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    void firebaseSignOut();
     localStorage.removeItem('trace_auth_token');
     setUser(null);
     setUnreadCount(0);

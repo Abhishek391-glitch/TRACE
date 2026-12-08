@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
 import { api } from '../api/client';
 import { AppShell } from '../components/AppShell';
-import { ProgressStepper } from '../components/ProgressStepper';
-import { PhotoUploader } from '../components/PhotoUploader';
+import { ObjectArtwork, type ObjectKind } from '../components/ObjectIllustrations';
+import { ObjectScanner, type ScannedAttributes } from '../components/ObjectScanner';
 import { CAMPUS_LANDMARKS, CampusMap } from '../components/CampusMap';
 
-const FOUND_STEPS = [
-  { number: 1, label: 'Item Details' },
-  { number: 2, label: 'Photos & Features' },
-  { number: 3, label: 'Location & Time' },
-  { number: 4, label: 'Review & Submit' },
+const CATEGORIES: Array<{ label: string; kind: ObjectKind }> = [
+  { label: 'Electronics & Audio', kind: 'earbuds' },
+  { label: 'Wallets & IDs', kind: 'wallet' },
+  { label: 'Keys', kind: 'keys' },
+  { label: 'Water Bottles & Accessories', kind: 'bottle' },
+  { label: 'Bags & Backpacks', kind: 'backpack' },
+  { label: 'Clothing', kind: 'jacket' },
 ];
 
 export const ReportFoundPage: React.FC = () => {
@@ -23,12 +27,15 @@ export const ReportFoundPage: React.FC = () => {
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [hasResults, setHasResults] = useState(false);
 
-  const [brand, setBrand] = useState('');
-  const [colour, setColour] = useState('');
-  const [shape, setShape] = useState('');
-  const [material, setMaterial] = useState('');
-  const [distinguishing, setDistinguishing] = useState('');
+  const [attrs, setAttrs] = useState<ScannedAttributes>({
+    brand: '',
+    colour: '',
+    shape: '',
+    material: '',
+    distinguishing: '',
+  });
   const [privateEvidence, setPrivateEvidence] = useState('');
 
   const [locationName, setLocationName] = useState(CAMPUS_LANDMARKS[0].name);
@@ -52,17 +59,19 @@ export const ReportFoundPage: React.FC = () => {
         fd.append('image', (fileOverride || photoFile) as File);
       }
       const res = await api.analyzeDraft(fd);
-      if (res.brand && res.brand !== 'unknown') setBrand(res.brand);
-      if (res.colour && res.colour !== 'unknown') setColour(res.colour);
-      if (res.shape && res.shape !== 'unknown') setShape(res.shape);
-      if (res.material && res.material !== 'unknown') setMaterial(res.material);
+      setAttrs((prev) => ({
+        brand: res.brand !== 'unknown' ? res.brand : prev.brand,
+        colour: res.colour !== 'unknown' ? res.colour : prev.colour,
+        shape: res.shape !== 'unknown' ? res.shape : prev.shape,
+        material: res.material !== 'unknown' ? res.material : prev.material,
+        distinguishing: res.distinguishing_characteristics || prev.distinguishing,
+        aiMode: res.ai_mode,
+      }));
       if (res.category && res.category !== 'unknown') setCategory(res.category);
-      if (res.distinguishing_characteristics) {
-        setDistinguishing(res.distinguishing_characteristics);
-      }
       if (!title.trim() && res.colour && res.category) {
         setTitle(`${res.colour !== 'unknown' ? res.colour + ' ' : ''}${res.category.split('&')[0].trim()}`);
       }
+      setHasResults(true);
     } catch {
       // editable manually
     } finally {
@@ -72,7 +81,7 @@ export const ReportFoundPage: React.FC = () => {
 
   const handleSubmit = async () => {
     if (!title.trim()) {
-      setError('Please give the found item a short name.');
+      setError('Please enter an item name before submitting.');
       setStep(1);
       return;
     }
@@ -83,12 +92,12 @@ export const ReportFoundPage: React.FC = () => {
       fd.append('report_type', 'found');
       fd.append('title', title.trim());
       fd.append('category', category);
-      fd.append('description', description.trim() || `${colour} ${brand} ${title}`.trim());
-      fd.append('brand', brand.trim() || 'unknown');
-      fd.append('colour', colour.trim() || 'unknown');
-      fd.append('shape', shape.trim() || 'unknown');
-      fd.append('material', material.trim() || 'unknown');
-      fd.append('distinguishing_characteristics', distinguishing.trim());
+      fd.append('description', description.trim() || `${attrs.colour} ${attrs.brand} ${title}`.trim());
+      fd.append('brand', attrs.brand.trim() || 'unknown');
+      fd.append('colour', attrs.colour.trim() || 'unknown');
+      fd.append('shape', attrs.shape.trim() || 'unknown');
+      fd.append('material', attrs.material.trim() || 'unknown');
+      fd.append('distinguishing_characteristics', attrs.distinguishing.trim());
       fd.append('location_name', locationName.trim());
       fd.append('campus_zone', campusZone);
       fd.append('latitude', String(lat));
@@ -101,7 +110,6 @@ export const ReportFoundPage: React.FC = () => {
       if (photoFile) {
         fd.append('image', photoFile);
       }
-
       const res = await api.createReport(fd);
       navigate(`/cases/${res.investigation_id}`);
     } catch (err) {
@@ -113,398 +121,310 @@ export const ReportFoundPage: React.FC = () => {
 
   return (
     <AppShell>
-      <main className="flex-1 max-w-4xl w-full mx-auto px-gutter-md md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl">
-        <div className="flex flex-col gap-gutter-sm">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-gutter-xs text-body-sm text-on-surface-variant">
-            <Link to="/" className="hover:text-on-surface">
-              Home
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 md:px-8 py-10 md:py-14 flex flex-col gap-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-stone-dark pb-6">
+          <div>
+            <Link to="/" className="text-xs font-mono text-muted hover:text-ink">
+              ← Back to Home
             </Link>
-            <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-              chevron_right
+            <h1 className="font-headline text-3xl sm:text-5xl font-bold tracking-tight text-ink mt-2">
+              What did you discover?
+            </h1>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="font-headline text-4xl sm:text-5xl font-bold text-signal">
+              0{step}
             </span>
-            <span className="text-on-surface">Report Found Item</span>
-          </nav>
-          <h1 className="font-headline text-headline-lg text-on-surface">Report a Found Item</h1>
-          <p className="font-body text-body-md text-on-surface-variant">
-            Share a photo and a few details so we can match this item to its owner.
-          </p>
+            <span className="font-mono text-sm text-muted">/ 04</span>
+          </div>
         </div>
 
-        <ProgressStepper steps={FOUND_STEPS} currentStep={step} />
-
         {error && (
-          <div className="bg-error-container border border-error rounded-md p-gutter-md text-on-error-container font-body text-body-md">
+          <div className="bg-danger-soft border border-danger rounded-md p-4 text-sm text-danger font-medium">
             {error}
           </div>
         )}
 
-        {step === 1 && (
-          <section className="bg-surface-container border border-outline rounded-lg p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
-            <div className="flex flex-col gap-gutter-xs">
-              <span className="font-mono text-mono-md text-primary">Step 1 of 4 · Item Details</span>
-              <h2 className="font-headline text-headline-md text-on-surface">What did you find?</h2>
-            </div>
-
-            <div className="flex flex-col gap-gutter-md">
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Item name</span>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Matte Black Earbuds Case"
-                  className="rounded bg-surface-container-low border border-outline px-gutter-md py-3 text-body-md text-on-surface"
-                />
-              </label>
-
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Category</span>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="rounded bg-surface-container-low border border-outline px-gutter-md py-3 text-body-md text-on-surface"
-                >
-                  <option>Electronics &amp; Audio</option>
-                  <option>Wallets &amp; IDs</option>
-                  <option>Keys</option>
-                  <option>Bags &amp; Backpacks</option>
-                  <option>Water Bottles &amp; Accessories</option>
-                  <option>Clothing</option>
-                </select>
-              </label>
-
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Public description</span>
-                <textarea
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe visible appearance without revealing secret internal proof..."
-                  className="rounded bg-surface-container-low border border-outline px-gutter-md py-3 text-body-md text-on-surface"
-                />
-              </label>
-            </div>
-
-            <div className="pt-gutter-md border-t border-outline-variant flex items-center justify-between">
-              <Link to="/" className="px-gutter-md py-3 text-on-surface-variant hover:text-on-surface font-label text-label-lg">
-                Cancel
-              </Link>
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="inline-flex items-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary text-on-primary font-label text-label-lg"
-              >
-                <span>Continue to Photos &amp; Features</span>
-                <span className="material-symbols-outlined text-title-md">arrow_forward</span>
-              </button>
-            </div>
-          </section>
-        )}
-
-        {step === 2 && (
-          <section className="bg-surface-container border border-outline rounded-lg p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
-            <div className="flex flex-col gap-gutter-xs">
-              <span className="font-mono text-mono-md text-primary">Step 2 of 4 · Photos &amp; Identifying Features</span>
-              <h2 className="font-headline text-headline-md text-on-surface">Upload a clear photograph</h2>
-              <p className="font-body text-body-md text-on-surface-variant">
-                Our AI reads visual clues from your photo to help find the owner. Sensitive details are never shown publicly.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-gutter-lg items-start">
-              <div className="md:col-span-5 flex flex-col gap-gutter-sm">
-                <PhotoUploader
-                  previewUrl={photoPreview}
-                  title="Take or upload item photo"
-                  subtitle="Camera-friendly upload. Original sensitive photos are stored privately."
-                  onFileSelected={(file, preview) => {
-                    setPhotoFile(file);
-                    setPhotoPreview(preview);
-                    void runPreviewAnalysis(file);
-                  }}
-                />
-                {!photoFile && (
+        <AnimatePresence mode="wait">
+          {step === 1 && (
+            <motion.section
+              key="f-step-1"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              className="flex flex-col gap-6"
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                {CATEGORIES.map((c) => (
                   <button
+                    key={c.label}
                     type="button"
-                    onClick={() => void runPreviewAnalysis()}
-                    className="w-full px-gutter-md py-2 rounded bg-surface-container-low border border-outline text-secondary hover:bg-surface-container-high font-label text-label-md"
+                    onClick={() => setCategory(c.label)}
+                    className={`p-3 rounded-lg border flex flex-col items-center gap-2 transition-colors ${
+                      category === c.label
+                        ? 'bg-paper border-signal text-ink'
+                        : 'bg-paper/60 border-stone-dark text-muted hover:border-ink'
+                    }`}
                   >
-                    Extract from description instead
+                    <ObjectArtwork kind={c.kind} className="w-12 h-12" />
+                    <span className="text-xs font-semibold text-center leading-tight">{c.label}</span>
                   </button>
-                )}
+                ))}
               </div>
 
-              <div className="md:col-span-7 bg-surface-container-low border border-outline rounded-md p-gutter-md flex flex-col gap-gutter-md">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-gutter-xs text-primary">
-                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                      auto_awesome
-                    </span>
-                    <span className="font-label text-label-lg">
-                      {analyzing ? 'Analyzing photo & details...' : 'AI-suggested details'}
-                    </span>
-                  </div>
-                  <span className="font-body text-body-sm text-on-surface-variant">Editable</span>
-                </div>
-                <p className="font-body text-body-sm text-on-surface-variant">
-                  Review what our AI noticed. You can correct any observation if it looks off.
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">Item name</span>
-                    <input
-                      type="text"
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      placeholder="e.g., Black Earbuds Case"
-                      className="rounded bg-surface border border-outline px-gutter-md py-2 text-body-md text-on-surface"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">Category</span>
-                    <select
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                      className="rounded bg-surface border border-outline px-gutter-md py-2 text-body-md text-on-surface"
-                    >
-                      <option>Electronics &amp; Audio</option>
-                      <option>Wallets &amp; IDs</option>
-                      <option>Keys</option>
-                      <option>Bags &amp; Backpacks</option>
-                      <option>Water Bottles &amp; Accessories</option>
-                      <option>Clothing</option>
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">Brand</span>
-                    <input
-                      type="text"
-                      value={brand}
-                      onChange={(e) => setBrand(e.target.value)}
-                      placeholder="SoundCore / unknown"
-                      className="rounded bg-surface border border-outline px-gutter-md py-2 text-body-md text-on-surface"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">Colour</span>
-                    <input
-                      type="text"
-                      value={colour}
-                      onChange={(e) => setColour(e.target.value)}
-                      placeholder="Matte Black"
-                      className="rounded bg-surface border border-outline px-gutter-md py-2 text-body-md text-on-surface"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">Shape</span>
-                    <input
-                      type="text"
-                      value={shape}
-                      onChange={(e) => setShape(e.target.value)}
-                      placeholder="Compact oval-square"
-                      className="rounded bg-surface border border-outline px-gutter-md py-2 text-body-md text-on-surface"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">Material</span>
-                    <input
-                      type="text"
-                      value={material}
-                      onChange={(e) => setMaterial(e.target.value)}
-                      placeholder="Matte plastic"
-                      className="rounded bg-surface border border-outline px-gutter-md py-2 text-body-md text-on-surface"
-                    />
-                  </label>
-                </div>
-
-                <label className="flex flex-col gap-gutter-xs">
-                  <span className="font-label text-label-md text-on-surface">
-                    Distinguishing characteristics (scratches, dents, stickers, accessories)
-                  </span>
+              <div className="bg-paper border border-stone-dark rounded-lg p-6 flex flex-col gap-4">
+                <label className="flex flex-col gap-1">
+                  <span className="text-sm font-semibold text-ink">Item name</span>
                   <input
                     type="text"
-                    value={distinguishing}
-                    onChange={(e) => setDistinguishing(e.target.value)}
-                    placeholder="e.g., Light scuff mark on top right corner of lid"
-                    className="rounded bg-surface border border-outline px-gutter-md py-2 text-body-md text-on-surface"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g., Matte Black Earbuds Case"
+                    className="rounded border border-stone-dark bg-ivory/60 px-3 py-2.5 text-base text-ink"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-sm font-semibold text-ink">Public description</span>
+                  <textarea
+                    rows={3}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Describe outer appearance without revealing private internal proof..."
+                    className="rounded border border-stone-dark bg-ivory/60 px-3 py-2.5 text-base text-ink"
                   />
                 </label>
               </div>
-            </div>
 
-            <details className="bg-surface-container-low border border-outline rounded-md p-gutter-md" open>
-              <summary className="font-label text-label-lg text-on-surface cursor-pointer flex items-center justify-between">
-                <span>Private verification details (kept hidden from claimants)</span>
-                <span className="material-symbols-outlined text-on-surface-variant" aria-hidden="true">
-                  expand_more
-                </span>
-              </summary>
-              <div className="pt-gutter-sm flex flex-col gap-gutter-sm">
-                <p className="font-body text-body-sm text-on-surface-variant">
-                  These details are kept private and help us verify ownership (e.g., contents inside case, engraving, last 3 of serial).
+              <div className="flex items-center justify-between">
+                <Link to="/" className="text-sm font-semibold text-muted hover:text-ink">
+                  Cancel
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-ink text-ivory hover:bg-signal font-semibold text-sm"
+                >
+                  <span>Photo Scanner</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </motion.section>
+          )}
+
+          {step === 2 && (
+            <motion.section
+              key="f-step-2"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              className="flex flex-col gap-6"
+            >
+              <div className="bg-paper border border-stone-dark rounded-lg p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-soft">Item name</span>
+                  <input
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g., Matte Black Earbuds Case"
+                    className="rounded border border-stone-dark bg-ivory/60 px-3 py-2 text-sm text-ink"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-soft">Category</span>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="rounded border border-stone-dark bg-ivory/60 px-3 py-2 text-sm text-ink"
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c.label}>{c.label}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <ObjectScanner
+                previewUrl={photoPreview}
+                analyzing={analyzing}
+                hasResults={hasResults}
+                attributes={attrs}
+                onChange={(patch) => setAttrs((prev) => ({ ...prev, ...patch }))}
+                onFileSelected={(file, preview) => {
+                  setPhotoFile(file);
+                  setPhotoPreview(preview);
+                  void runPreviewAnalysis(file);
+                }}
+                onManualExtract={() => void runPreviewAnalysis()}
+                optionalNote="Original sensitive photographs are stored privately."
+              />
+
+              <div className="bg-paper border border-stone-dark rounded-lg p-5 flex flex-col gap-2">
+                <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <Lock className="w-4 h-4 text-signal" />
+                  <span>Private Ownership Verification Detail (Hidden from Claimants)</span>
+                </div>
+                <p className="text-xs text-muted">
+                  Add one private detail only the real owner would know (e.g., which earbud is inside, engraving, sticker under lid).
                 </p>
                 <input
                   type="text"
                   value={privateEvidence}
                   onChange={(e) => setPrivateEvidence(e.target.value)}
-                  placeholder="e.g., Only the right earbud is inside the case; tiny scratch inside hinge"
-                  className="w-full rounded bg-surface border border-outline px-gutter-md py-2 text-body-md text-on-surface"
+                  placeholder="e.g., Only the right earbud is inside; tiny scratch inside hinge"
+                  className="rounded border border-stone-dark bg-ivory/60 px-3 py-2 text-sm text-ink"
                 />
               </div>
-            </details>
 
-            <div className="pt-gutter-md border-t border-outline-variant flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="inline-flex items-center gap-gutter-xs px-gutter-md py-3 rounded text-on-surface-variant hover:text-on-surface font-label text-label-lg"
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  arrow_back
-                </span>
-                <span>Back</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep(3)}
-                className="inline-flex items-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary text-on-primary hover:opacity-90 font-label text-label-lg"
-              >
-                <span>Location &amp; Time</span>
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  arrow_forward
-                </span>
-              </button>
-            </div>
-          </section>
-        )}
-
-        {step === 3 && (
-          <section className="bg-surface-container border border-outline rounded-lg p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
-            <div className="flex flex-col gap-gutter-xs">
-              <span className="font-mono text-mono-md text-primary">Step 3 of 4 · Location &amp; Time</span>
-              <h2 className="font-headline text-headline-md text-on-surface">Where and when did you find it?</h2>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-              <label className="flex flex-col gap-gutter-xs sm:col-span-2">
-                <span className="font-label text-label-md text-on-surface">Location found</span>
-                <select
-                  value={locationName}
-                  onChange={(e) => {
-                    const lm = CAMPUS_LANDMARKS.find((l) => l.name === e.target.value);
-                    setLocationName(e.target.value);
-                    if (lm) {
-                      setCampusZone(lm.zone);
-                      setLat(lm.lat);
-                      setLng(lm.lng);
-                    }
-                  }}
-                  className="rounded bg-surface-container-low border border-outline px-gutter-md py-3 text-body-md text-on-surface"
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"
                 >
-                  {CAMPUS_LANDMARKS.map((lm) => (
-                    <option key={lm.name} value={lm.name}>
-                      {lm.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Date found</span>
-                <input
-                  type="date"
-                  value={eventDate}
-                  onChange={(e) => setEventDate(e.target.value)}
-                  className="rounded bg-surface-container-low border border-outline px-gutter-md py-3 text-body-md text-on-surface"
-                />
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Time found</span>
-                <input
-                  type="text"
-                  value={approxTime}
-                  onChange={(e) => setApproxTime(e.target.value)}
-                  className="rounded bg-surface-container-low border border-outline px-gutter-md py-3 text-body-md text-on-surface"
-                />
-              </label>
-            </div>
-
-            <CampusMap
-              lat={lat}
-              lng={lng}
-              label={locationName}
-              interactive
-              onSelectCoordinates={(nextLat, nextLng) => {
-                setLat(nextLat);
-                setLng(nextLng);
-              }}
-            />
-
-            <div className="pt-gutter-md border-t border-outline-variant flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="inline-flex items-center gap-gutter-xs px-gutter-md py-3 rounded text-on-surface-variant hover:text-on-surface font-label text-label-lg"
-              >
-                <span className="material-symbols-outlined text-title-md">arrow_back</span>
-                <span>Back</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep(4)}
-                className="inline-flex items-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary text-on-primary font-label text-label-lg"
-              >
-                <span>Review &amp; Submit</span>
-                <span className="material-symbols-outlined text-title-md">arrow_forward</span>
-              </button>
-            </div>
-          </section>
-        )}
-
-        {step === 4 && (
-          <section className="bg-surface-container border border-outline rounded-lg p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
-            <div className="flex flex-col gap-gutter-xs">
-              <span className="font-mono text-mono-md text-primary">Step 4 of 4 · Review &amp; Submit</span>
-              <h2 className="font-headline text-headline-md text-on-surface">Confirm found item report</h2>
-            </div>
-
-            <div className="bg-surface-container-low border border-outline rounded-md p-gutter-md grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-              <div>
-                <span className="font-label text-label-md text-on-surface-variant">Found Item</span>
-                <p className="font-title text-title-md text-on-surface">{title || 'Found Item'}</p>
-                <p className="font-body text-body-sm text-on-surface-variant">
-                  {[brand, colour, distinguishing].filter(Boolean).join(' · ') || category}
-                </p>
+                  <ArrowLeft className="w-4 h-4" />
+                  Edit Category &amp; Title
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep(3)}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-ink text-ivory hover:bg-signal font-semibold text-sm"
+                >
+                  <span>Location &amp; Time</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
               </div>
-              <div>
-                <span className="font-label text-label-md text-on-surface-variant">Found At</span>
-                <p className="font-title text-title-md text-on-surface">
-                  {locationName} · {eventDate} ({approxTime})
-                </p>
-              </div>
-            </div>
+            </motion.section>
+          )}
 
-            <div className="pt-gutter-md border-t border-outline-variant flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setStep(3)}
-                className="inline-flex items-center gap-gutter-xs px-gutter-md py-3 rounded text-on-surface-variant hover:text-on-surface font-label text-label-lg"
-              >
-                <span className="material-symbols-outlined text-title-md">arrow_back</span>
-                <span>Back</span>
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void handleSubmit()}
-                className="inline-flex items-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary text-on-primary hover:opacity-90 font-label text-label-lg disabled:opacity-60"
-              >
-                <span>{submitting ? 'Searching for Owner...' : 'Find the Owner'}</span>
-                <span className="material-symbols-outlined text-title-md">arrow_forward</span>
-              </button>
-            </div>
-          </section>
-        )}
+          {step === 3 && (
+            <motion.section
+              key="f-step-3"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              className="flex flex-col gap-6"
+            >
+              <div className="bg-paper border border-stone-dark rounded-lg p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="flex flex-col gap-1 sm:col-span-2">
+                  <span className="text-xs font-semibold text-ink-soft">Location found</span>
+                  <select
+                    value={locationName}
+                    onChange={(e) => {
+                      const lm = CAMPUS_LANDMARKS.find((l) => l.name === e.target.value);
+                      setLocationName(e.target.value);
+                      if (lm) {
+                        setCampusZone(lm.zone);
+                        setLat(lm.lat);
+                        setLng(lm.lng);
+                      }
+                    }}
+                    className="rounded border border-stone-dark bg-ivory/60 px-3 py-2.5 text-sm text-ink"
+                  >
+                    {CAMPUS_LANDMARKS.map((lm) => (
+                      <option key={lm.name}>{lm.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-soft">Date found</span>
+                  <input
+                    type="date"
+                    value={eventDate}
+                    onChange={(e) => setEventDate(e.target.value)}
+                    className="rounded border border-stone-dark bg-ivory/60 px-3 py-2.5 text-sm text-ink"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-soft">Time found</span>
+                  <input
+                    type="text"
+                    value={approxTime}
+                    onChange={(e) => setApproxTime(e.target.value)}
+                    className="rounded border border-stone-dark bg-ivory/60 px-3 py-2.5 text-sm text-ink"
+                  />
+                </label>
+              </div>
+
+              <CampusMap
+                lat={lat}
+                lng={lng}
+                label={locationName}
+                interactive
+                onSelectCoordinates={(nLat, nLng) => {
+                  setLat(nLat);
+                  setLng(nLng);
+                }}
+              />
+
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep(4)}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-ink text-ivory hover:bg-signal font-semibold text-sm"
+                >
+                  <span>Review &amp; Submit</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </motion.section>
+          )}
+
+          {step === 4 && (
+            <motion.section
+              key="f-step-4"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              className="flex flex-col gap-6"
+            >
+              <div className="bg-paper border border-stone-dark rounded-lg p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div>
+                  <span className="font-mono text-xs text-muted">Found Item</span>
+                  <h2 className="font-headline text-2xl font-bold text-ink mt-1">{title || 'Found Item'}</h2>
+                  <p className="text-sm text-muted mt-1">
+                    {[attrs.brand, attrs.colour, attrs.distinguishing].filter(Boolean).join(' · ') || category}
+                  </p>
+                </div>
+                <div>
+                  <span className="font-mono text-xs text-muted">Discovered At</span>
+                  <p className="font-semibold text-ink mt-1">{locationName}</p>
+                  <p className="font-mono text-xs text-muted mt-1">
+                    {eventDate} · {approxTime}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setStep(3)}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Back
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleSubmit()}
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-signal text-paper font-semibold text-sm hover:opacity-90 disabled:opacity-60"
+                >
+                  <span>{submitting ? 'Matching Against Lost Reports...' : 'Find the Owner'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </motion.section>
+          )}
+        </AnimatePresence>
       </main>
     </AppShell>
   );
