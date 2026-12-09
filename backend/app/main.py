@@ -65,11 +65,19 @@ from .store.base import TraceStore
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    store = get_store()
-    store.init()
-    ensure_demo_users(store)
-    if store.count_demo_reports() == 0:
-        reset_and_seed_demo(store)
+    try:
+        store = get_store()
+        store.init()
+        if not settings.is_vercel:
+            ensure_demo_users(store)
+            if store.count_demo_reports() == 0:
+                reset_and_seed_demo(store)
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        print(f"[TRACE startup error] {exc}", flush=True)
+        if not settings.is_vercel:
+            raise
     yield
 
 
@@ -249,15 +257,20 @@ def _save_upload(file: UploadFile, is_public_safe: bool = False) -> tuple[str, b
 
 @app.get("/api/health")
 def health():
-    store = get_store()
-    return {
-        "status": "ok",
-        "ai_mode": settings.ai_mode,
-        "persistence_backend": settings.persistence_backend,
-        "storage_backend": settings.storage_backend,
-        "firebase_auth_enabled": settings.firebase_configured,
-        "demo_seeded": store.count_demo_reports() > 0,
-    }
+    try:
+        store = get_store()
+        demo_seeded = store.count_demo_reports() > 0
+        return {
+            "status": "ok",
+            "env": settings.env,
+            "ai_mode": settings.ai_mode,
+            "persistence_backend": settings.persistence_backend,
+            "storage_backend": settings.storage_backend,
+            "firebase_auth_enabled": settings.firebase_configured,
+            "demo_seeded": demo_seeded,
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Backend configuration error: {exc}")
 
 
 @app.get("/api/files/{image_id}")
@@ -346,6 +359,8 @@ def demo_login(req: DemoLoginRequest):
     uid = persona_map[req.persona]
     store = get_store()
     ensure_demo_users(store)
+    if store.count_demo_reports() == 0:
+        reset_and_seed_demo(store)
     user = store.get_profile(uid)
     if not user:
         raise HTTPException(status_code=500, detail="Demo user unavailable")
@@ -1522,7 +1537,7 @@ def mark_notification_read(notification_id: str, user: dict[str, Any] = Depends(
 
 # ---------------- OPTIONAL CLOUD RUN SINGLE-CONTAINER SPA SERVING ----------------
 _FRONTEND_DIST = BASE_DIR / "frontend" / "dist"
-if _FRONTEND_DIST.exists():
+if not settings.is_vercel and _FRONTEND_DIST.exists():
     _ASSETS_DIR = _FRONTEND_DIST / "assets"
     if _ASSETS_DIR.exists():
         app.mount("/assets", StaticFiles(directory=str(_ASSETS_DIR)), name="spa-assets")

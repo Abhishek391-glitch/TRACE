@@ -5,9 +5,39 @@ from dotenv import load_dotenv
 from .services.secret_manager import load_secret_from_gcp
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-load_dotenv(BASE_DIR / ".env")
+if not os.getenv("VERCEL"):
+    load_dotenv(BASE_DIR / ".env")
 
 _DEV_SECRET_FALLBACK = "trace-dev-secret-change-in-production-32bytes"
+
+
+def _is_vercel_runtime() -> bool:
+    return os.getenv("VERCEL", "").strip().lower() in {"1", "true"}
+
+
+def _default_env() -> str:
+    explicit = os.getenv("TRACE_ENV", "").strip().lower()
+    if explicit:
+        return explicit
+    vercel_env = os.getenv("VERCEL_ENV", "").strip().lower()
+    if vercel_env == "production" or (_is_vercel_runtime() and vercel_env != "development"):
+        return "production"
+    return "development"
+
+
+def _default_cors_origins() -> list[str]:
+    origins = [
+        o.strip()
+        for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+        if o.strip()
+    ]
+    for env_key in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+        host = os.getenv(env_key, "").strip()
+        if host:
+            url = host if host.startswith("http") else f"https://{host}"
+            if url not in origins:
+                origins.append(url)
+    return origins
 
 
 def _resolve_secret(env_name: str, secret_id: str, project_id: str, use_sm: bool, default: str = "") -> str:
@@ -21,25 +51,25 @@ def _resolve_secret(env_name: str, secret_id: str, project_id: str, use_sm: bool
     return default
 
 
+_RESOLVED_ENV = _default_env()
+
+
 class Settings(BaseModel):
-    env: str = os.getenv("TRACE_ENV", "development").strip().lower()
+    env: str = _RESOLVED_ENV
+    is_vercel: bool = _is_vercel_runtime()
     gcp_project_id: str = (os.getenv("GCP_PROJECT_ID") or os.getenv("FIREBASE_PROJECT_ID") or "").strip()
     use_secret_manager: bool = os.getenv("USE_SECRET_MANAGER", "false").strip().lower() == "true"
 
-    persistence_backend: str = os.getenv(
-        "PERSISTENCE_BACKEND",
-        "firestore" if os.getenv("TRACE_ENV", "development").strip().lower() == "production" else "sqlite",
+    persistence_backend: str = (
+        os.getenv("PERSISTENCE_BACKEND")
+        or ("firestore" if _RESOLVED_ENV == "production" else "sqlite")
     ).strip().lower()
-    storage_backend: str = os.getenv(
-        "STORAGE_BACKEND",
-        "firebase" if os.getenv("TRACE_ENV", "development").strip().lower() == "production" else "local",
+    storage_backend: str = (
+        os.getenv("STORAGE_BACKEND")
+        or ("firebase" if _RESOLVED_ENV == "production" else "local")
     ).strip().lower()
 
-    cors_origins: list[str] = [
-        o.strip()
-        for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
-        if o.strip()
-    ]
+    cors_origins: list[str] = _default_cors_origins()
 
     gemini_api_key: str = ""
     gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
@@ -53,6 +83,7 @@ class Settings(BaseModel):
     firebase_storage_bucket: str = os.getenv("FIREBASE_STORAGE_BUCKET", "").strip()
     google_application_credentials: str = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
     firebase_service_account_json: str = ""
+    firebase_service_account_base64: str = os.getenv("FIREBASE_SERVICE_ACCOUNT_BASE64", "").strip()
 
     auth_secret: str = ""
     db_path: Path = Path(os.getenv("TRACE_DB_PATH", str(BASE_DIR / "backend" / "data" / "trace.db")))
@@ -111,8 +142,5 @@ class Settings(BaseModel):
                 raise RuntimeError("TRACE_AUTH_SECRET must be set to a strong 32+ char secret in production.")
 
 
+# Never create local sqlite/upload directories at import time so read-only serverless bundles (e.g. Vercel /var/task) stay safe.
 settings = Settings()
-if settings.persistence_backend == "sqlite":
-    settings.db_path.parent.mkdir(parents=True, exist_ok=True)
-if settings.storage_backend == "local":
-    settings.upload_dir.mkdir(parents=True, exist_ok=True)

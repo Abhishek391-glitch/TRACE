@@ -1,8 +1,24 @@
+import base64
 import json
+import os
 from typing import Any, Optional
 from ..config import settings
 
 _FIREBASE_APP = None
+
+
+def _parse_service_account_info() -> Optional[dict[str, Any]]:
+    raw = settings.firebase_service_account_json.strip()
+    if not raw and settings.firebase_service_account_base64:
+        raw = base64.b64decode(settings.firebase_service_account_base64.strip()).decode("utf-8").strip()
+    if not raw:
+        return None
+    if (raw.startswith("'") and raw.endswith("'")) or (raw.startswith('"') and raw.endswith('"')):
+        raw = raw[1:-1]
+    info = json.loads(raw)
+    if isinstance(info, dict) and isinstance(info.get("private_key"), str):
+        info["private_key"] = info["private_key"].replace("\\n", "\n")
+    return info
 
 
 def get_firebase_app():
@@ -23,14 +39,19 @@ def get_firebase_app():
     if settings.firebase_storage_bucket:
         options["storageBucket"] = settings.firebase_storage_bucket
 
-    if settings.firebase_service_account_json:
-        info = json.loads(settings.firebase_service_account_json)
-        cred = credentials.Certificate(info)
+    sa_info = _parse_service_account_info()
+    if sa_info:
+        cred = credentials.Certificate(sa_info)
         _FIREBASE_APP = firebase_admin.initialize_app(cred, options or None)
     elif settings.google_application_credentials:
         cred = credentials.Certificate(settings.google_application_credentials)
         _FIREBASE_APP = firebase_admin.initialize_app(cred, options or None)
     else:
+        if settings.is_vercel or os.getenv("VERCEL"):
+            raise RuntimeError(
+                "Vercel serverless requires FIREBASE_SERVICE_ACCOUNT_JSON (or FIREBASE_SERVICE_ACCOUNT_BASE64) "
+                "because Vercel has no GCP metadata server for Application Default Credentials."
+            )
         # Uses Application Default Credentials (e.g., Cloud Run attached service account)
         cred = credentials.ApplicationDefault()
         _FIREBASE_APP = firebase_admin.initialize_app(cred, options or None)

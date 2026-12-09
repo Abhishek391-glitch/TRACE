@@ -15,7 +15,8 @@ def _derive_fernet_key() -> bytes:
     return base64.urlsafe_b64encode(digest)
 
 
-_FERNET = Fernet(_derive_fernet_key())
+def _get_fernet() -> Fernet:
+    return Fernet(_derive_fernet_key())
 
 
 def hash_password(password: str) -> str:
@@ -89,11 +90,11 @@ def verify_recovery_code_hash(code: str, stored_hash: str) -> bool:
 
 
 def encrypt_recovery_code(code: str) -> str:
-    return _FERNET.encrypt(code.strip().upper().encode("utf-8")).decode("utf-8")
+    return _get_fernet().encrypt(code.strip().upper().encode("utf-8")).decode("utf-8")
 
 
 def decrypt_recovery_code(token: str) -> str:
-    return _FERNET.decrypt(token.encode("utf-8")).decode("utf-8")
+    return _get_fernet().decrypt(token.encode("utf-8")).decode("utf-8")
 
 
 # Prompt-injection defense for untrusted descriptions & image-extracted text

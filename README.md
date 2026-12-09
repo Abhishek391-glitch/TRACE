@@ -114,6 +114,27 @@ TRACE/
      --image gcr.io/<PROJECT_ID>/trace \
      --region us-central1 \
      --allow-unauthenticated \
-     --set-env-vars "TRACE_ENV=production,PERSISTENCE_BACKEND=firestore,STORAGE_BACKEND=firebase,GCP_PROJECT_ID=<PROJECT_ID>,FIREBASE_PROJECT_ID=<PROJECT_ID>,FIREBASE_STORAGE_BUCKET=<PROJECT_ID>.firebasestorage.app,USE_SECRET_MANAGER=true" \
+    --set-env-vars "TRACE_ENV=production,PERSISTENCE_BACKEND=firestore,STORAGE_BACKEND=firebase,GCP_PROJECT_ID=<PROJECT_ID>,FIREBASE_PROJECT_ID=<PROJECT_ID>,FIREBASE_STORAGE_BUCKET=<PROJECT_ID>.firebasestorage.app,USE_SECRET_MANAGER=true" \
      --set-secrets "GEMINI_API_KEY=TRACE_GEMINI_API_KEY:latest,TRACE_AUTH_SECRET=TRACE_AUTH_SECRET:latest"
    ```
+
+---
+
+## Vercel Deployment (Serverless FastAPI + Vite SPA)
+
+TRACE includes [vercel.json](vercel.json), [api/index.py](api/index.py), root [requirements.txt](requirements.txt), and [.vercelignore](.vercelignore).
+
+Because Vercel executes functions on a read-only filesystem without a GCP metadata server, configure these Environment Variables in **Vercel → Project → Settings → Environment Variables** (Production & Preview):
+
+- **Required Server Variables**:
+  - `TRACE_ENV=production`
+  - `PERSISTENCE_BACKEND=firestore`
+  - `STORAGE_BACKEND=firebase`
+  - `FIREBASE_PROJECT_ID=<your-firebase-project-id>`
+  - `FIREBASE_STORAGE_BUCKET=<your-project-id>.firebasestorage.app`
+  - `FIREBASE_SERVICE_ACCOUNT_JSON=<full service account JSON>` *(or `FIREBASE_SERVICE_ACCOUNT_BASE64=<base64 encoded JSON>`)*
+  - `TRACE_AUTH_SECRET=<32+ character random secret>`
+  - `GEMINI_API_KEY=<your Gemini API key>`
+- **Required Public Frontend Variables** (`VITE_*`, bundled into `frontend/dist`):
+  - `VITE_API_BASE_URL=/api`
+  - `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`

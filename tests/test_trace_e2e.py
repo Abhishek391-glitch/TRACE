@@ -21,6 +21,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     # Patch settings in-place before importing app
     from app.config import settings
     settings.env = "development"
+    settings.is_vercel = False
     settings.persistence_backend = "sqlite"
     settings.storage_backend = "local"
     settings.firebase_project_id = ""
@@ -772,4 +773,82 @@ def test_firebase_id_token_auth_and_private_cloud_storage(client: TestClient, mo
     assert img_url
     assert client.get(img_url).status_code == 200
     assert client.get(img_url.split("?")[0]).status_code == 401
+
+
+def test_vercel_serverless_entrypoint_and_readonly_safety(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import base64
+    import json
+    import subprocess
+    from app.config import settings
+    from app.services.firebase_service import _parse_service_account_info, get_firebase_app
+
+    # 1. Importing api/index.py under VERCEL=1 + VERCEL_ENV=production must NOT fail or mkdir on read-only paths
+    ro_db = tmp_path / "nonexistent_readonly_parent" / "trace.db"
+    env = os.environ.copy()
+    env.update(
+        {
+            "VERCEL": "1",
+            "VERCEL_ENV": "production",
+            "TRACE_ENV": "",
+            "PERSISTENCE_BACKEND": "",
+            "STORAGE_BACKEND": "",
+            "TRACE_DB_PATH": str(ro_db),
+            "TRACE_UPLOAD_DIR": str(tmp_path / "nonexistent_uploads"),
+            "FIREBASE_PROJECT_ID": "",
+        }
+    )
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import api.index as idx; "
+                "from app.config import settings; "
+                "assert hasattr(idx, 'app'); "
+                "assert settings.env == 'production'; "
+                "assert settings.persistence_backend == 'firestore'; "
+                "assert settings.storage_backend == 'firebase'"
+            ),
+        ],
+        cwd=str(ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Vercel ASGI import failed: {proc.stderr}"
+    assert not ro_db.parent.exists()
+
+    # 2. Missing production Firebase config on Vercel returns diagnostic 503 JSON on /api/health (never silent SQLite)
+    settings.env = "production"
+    settings.is_vercel = True
+    settings.persistence_backend = "firestore"
+    settings.storage_backend = "firebase"
+    settings.firebase_project_id = ""
+    from app.store import get_store
+    import app.store as store_mod
+    store_mod._STORE = None
+    health_res = client.get("/api/health")
+    assert health_res.status_code == 503
+    assert "FIREBASE_PROJECT_ID" in health_res.json()["detail"]
+
+    # 3. FIREBASE_SERVICE_ACCOUNT_BASE64 parsing & missing credentials check on Vercel
+    sample_sa = {"type": "service_account", "project_id": "trace-proj", "private_key": "line1\\nline2"}
+    monkeypatch.setattr(settings, "firebase_service_account_json", "")
+    monkeypatch.setattr(
+        settings,
+        "firebase_service_account_base64",
+        base64.b64encode(json.dumps(sample_sa).encode("utf-8")).decode("utf-8"),
+    )
+    parsed = _parse_service_account_info()
+    assert parsed and parsed["private_key"] == "line1\nline2"
+
+    monkeypatch.setattr(settings, "firebase_service_account_base64", "")
+    monkeypatch.setattr(settings, "google_application_credentials", "")
+    import app.services.firebase_service as fb_mod
+    monkeypatch.setattr(fb_mod, "_FIREBASE_APP", None)
+    import firebase_admin
+    monkeypatch.setattr(firebase_admin, "_apps", {})
+    with pytest.raises(RuntimeError, match="FIREBASE_SERVICE_ACCOUNT_JSON"):
+        get_firebase_app()
 
